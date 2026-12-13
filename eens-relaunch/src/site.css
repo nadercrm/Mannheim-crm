@@ -395,3 +395,12 @@ html.menu-open{overflow:hidden}
 .cur-ring{transition:width .35s var(--ease-out),height .35s var(--ease-out),left .35s var(--ease-out),top .35s var(--ease-out),background-color .35s,border-color .35s,opacity .3s}
 .cur.venom-on .cur-ring{opacity:0}
 .cur.venom-on .cur-dot{background:#fff;box-shadow:0 0 10px #fff,0 0 22px rgba(159,184,255,.8)}
+
+/* Button, den die Venom-Masse gerade festhält */
+.venom-held{box-shadow:0 0 0 1px rgba(238,240,242,.35) inset,0 0 0 1px rgba(159,184,255,.25),0 0 46px rgba(159,184,255,.4),0 0 90px rgba(164,107,255,.22)!important;transition:box-shadow .6s var(--ease-out)}
+
+/* Teilen */
+.share-btn{appearance:none;background:none;border:0;padding:0;font:500 12px/1.6 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--silver);cursor:pointer}
+.share-btn:hover{color:var(--white)}
+.toast{position:fixed;left:50%;bottom:calc(var(--dock-h) + 24px);z-index:90;transform:translate3d(-50%,20px,0);opacity:0;pointer-events:none;padding:14px 22px;border-radius:999px;background:linear-gradient(180deg,#f6f7f9,#c3c7cc);color:#08090a;font:500 13px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;box-shadow:0 20px 60px rgba(0,0,0,.5),0 0 40px rgba(159,184,255,.3);transition:opacity .4s var(--ease-out),transform .4s var(--ease-out)}
+.toast.show{opacity:1;transform:translate3d(-50%,0,0)}

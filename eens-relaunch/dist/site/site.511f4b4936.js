@@ -370,7 +370,7 @@
       if (!cRaf) cRaf = requestAnimationFrame(loopCur);
       venomMove();
     }, { passive: true });
-    document.addEventListener("mouseleave", function () { cur.classList.add("hidden"); venomTarget = null; venomKick(); });
+    document.addEventListener("mouseleave", function () { cur.classList.add("hidden"); mx = my = -100; venomKick(); });
     document.addEventListener("pointerover", function (e) {
       var t = e.target.closest ? e.target.closest("[data-cursor], a, button, summary, [role=tab]") : null;
       var l = t && t.getAttribute("data-cursor");
@@ -380,68 +380,106 @@
     });
     }
 
-    // Venom: flüssige, schwarz glänzende Symbionten-Masse (WebGL2-Shader, Signed Distance Fields).
-    // Ranken wachsen aus dem Button, verschmelzen weich und umhüllen den Cursor.
+    // ================= Venom-Wesen =================
+    // Eine dauerhafte, flüssige Symbionten-Masse (WebGL2-Shader, Signed Distance Fields):
+    // - beim Scrollen schnellt sie wie in 3D auf den Betrachter zu (größer, tieferer Schatten),
+    // - kriecht dann zum wichtigsten Klickziel im Bild (Spotify / Shop) und umschlingt es,
+    // - greift mit Ranken nach Maus (Desktop) bzw. Finger (Handy), wenn man in die Nähe kommt.
     var cv = $(".venom"), gl = null;
-    try { gl = cv.getContext("webgl2", { premultipliedAlpha: true, antialias: false, alpha: true }); } catch (e) {}
-    var venomTargets = $$(".btn, .pill, .menu-btn, .to-top, .player-tab");
-    var venomTarget = null, vStrength = 0, vRaf = 0, vT = 0, vLast = 0, R = 170;
-    var MAXSEG = 96, seg = new Float32Array(MAXSEG * 4), rad = new Float32Array(MAXSEG * 4), nSeg = 0, grp = 0;
-    var dpr = isTouch ? 1 : Math.min(1.5, devicePixelRatio || 1), glProg, uLoc = {};
-    // Touch: die Masse spannt sich vom Finger zum nächsten Klickziel (Spotify / Shop)
-    var touchTargets = $$(".dock-btn, .hero-ctas .btn, .btn-lg, #player-load, .player-gate .btn, .link-row .btn");
-    function venomPick() {
-      if (!gl || menuOpen) return;
-      var best = null, bd = Infinity;
-      for (var i = 0; i < touchTargets.length; i++) {
-        var el = touchTargets[i];
-        if (!el.offsetParent) continue;
-        var r = el.getBoundingClientRect();
-        if (r.width === 0 || r.bottom < 0 || r.top > innerHeight) continue;
-        var d = distToRect(r, mx, my);
-        if (d < bd) { bd = d; best = el; }
-      }
-      venomTarget = best; venomKick();
+    try { gl = cv.getContext("webgl2", { premultipliedAlpha: true, antialias: false, alpha: true, failIfMajorPerformanceCaveat: true }); } catch (e) {}
+    if (gl && !/[?&]venom=force/.test(location.search)) {
+      try {
+        var dbg = gl.getExtension("WEBGL_debug_renderer_info");
+        var rend = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : "";
+        if (/swiftshader|llvmpipe|software|basic render/i.test(rend)) gl = null;
+      } catch (e) {}
     }
+    if (!gl && /[?&]venom=force/.test(location.search)) {
+      try { gl = cv.getContext("webgl2", { premultipliedAlpha: true, antialias: false, alpha: true }); } catch (e) {}
+    }
+    var MAXSEG = 96, seg = new Float32Array(MAXSEG * 4), rad = new Float32Array(MAXSEG * 4), nSeg = 0, grp = 0;
+    var dpr = isTouch ? 0.85 : Math.min(1.35, devicePixelRatio || 1), glProg, uLoc = {};
+    var hoverTargets = $$(".btn, .pill, .menu-btn, .to-top, .player-tab");
+    // Klickziele, zu denen die Masse beim Scrollen zieht (Reihenfolge = Priorität bei Gleichstand)
+    var guideTargets = $$(".hero-ctas .btn, #player-direct, .link-row .btn-silver, .btn-lg, .shop-copy .btn, .link-row .btn-ghost");
+    var fallbackTarget = isTouch ? $(".dock-spotify") : $(".topbar .pill");
     var distToRect = function (r, x, y) {
       var dx = Math.max(r.left - x, 0, x - r.right), dy = Math.max(r.top - y, 0, y - r.bottom);
       return Math.sqrt(dx * dx + dy * dy);
     };
-    function venomMove() {
-      if (!gl || menuOpen) { venomTarget = null; venomKick(); return; }
-      var best = null, bd = R;
-      for (var i = 0; i < venomTargets.length; i++) {
-        var el = venomTargets[i];
+    var vRaf = 0, vT = 0, vLast = 0, frameSkip = 0;
+    var T = null, heldEl = null;                 // aktuelles Ziel-Element
+    var grab = false;                             // Maus/Finger wird umschlungen
+    var Px = innerWidth / 2, Py = innerHeight / 2; // Körper der Masse
+    var Z = 1, Zt = 0, vel = 0, lastSY = scrollY;   // 3D-Ausfall (Z: 0 ruhig .. 1 ganz nah)
+    var grabS = 0, alive = 0, ex = 0, ey = 0;
+
+    function pickGuide() {
+      var best = null, bs = Infinity, vh = innerHeight, mid = vh * 0.5;
+      for (var i = 0; i < guideTargets.length; i++) {
+        var el = guideTargets[i];
+        if (!el.offsetParent) continue;
+        var r = el.getBoundingClientRect();
+        if (r.width === 0 || r.bottom < vh * 0.08 || r.top > vh * 0.9) continue;
+        var sc = Math.abs((r.top + r.bottom) / 2 - mid) + i * 4;
+        if (sc < bs) { bs = sc; best = el; }
+      }
+      return best || (fallbackTarget && fallbackTarget.offsetParent !== null ? fallbackTarget : null);
+    }
+    function pickHover() {
+      var best = null, bd = 170;
+      for (var i = 0; i < hoverTargets.length; i++) {
+        var el = hoverTargets[i];
         if (!el.offsetParent && el.className.indexOf("to-top") < 0) continue;
         var r = el.getBoundingClientRect();
         if (r.width === 0 || r.bottom < 0 || r.top > innerHeight) continue;
         var d = distToRect(r, mx, my);
         if (d < bd) { bd = d; best = el; }
       }
-      venomTarget = best; venomKick();
+      return best;
     }
-    function venomKick() { if (gl && !vRaf) { vLast = performance.now(); vRaf = requestAnimationFrame(venomDraw); } }
+    function pickNearestCTA() {
+      var best = null, bd = Infinity, list = guideTargets.concat($$(".dock-btn"));
+      for (var i = 0; i < list.length; i++) {
+        var el = list[i];
+        if (!el.offsetParent) continue;
+        var r = el.getBoundingClientRect();
+        if (r.width === 0 || r.bottom < 0 || r.top > innerHeight) continue;
+        var d = distToRect(r, mx, my);
+        if (d < bd) { bd = d; best = el; }
+      }
+      return best;
+    }
+    function setHeld(el) {
+      if (heldEl === el) return;
+      if (heldEl) heldEl.classList.remove("venom-held");
+      heldEl = el; if (el) el.classList.add("venom-held");
+    }
+    var vStarted = false;
+    function venomKick() { if (gl && vStarted && !vRaf && !document.hidden) { vLast = performance.now(); vRaf = requestAnimationFrame(venomDraw); } }
+    function venomMove() { venomKick(); } // Mausbewegung: Zielwahl passiert im Frame
+
     if (gl) {
       var VS = "#version 300 es\nin vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
       var FS = [
         "#version 300 es",
         "precision highp float;",
-        "uniform vec2 uRes;uniform float uDpr;uniform float uTime;uniform int uN;",
+        "uniform vec2 uRes;uniform float uDpr;uniform float uTime;uniform int uN;uniform float uZ;",
         "uniform vec4 uSeg[" + MAXSEG + "];uniform vec4 uRad[" + MAXSEG + "];",
         "out vec4 o;",
         "float cap(vec2 p,vec2 a,vec2 b,float ra,float rb){vec2 pa=p-a,ba=b-a;float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-4),0.,1.);return length(pa-ba*h)-mix(ra,rb,h);}",
         "float smin(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}",
-        // innerhalb einer Ranke harte Vereinigung (glatt, keine Perlen), zwischen Ranken weiches Verschmelzen
-        "float map(vec2 p){float d=1e5,gd=1e5,g=-1.;for(int i=0;i<" + MAXSEG + ";i++){if(i>=uN)break;if(uRad[i].z!=g){d=smin(d,gd,5.);gd=1e5;g=uRad[i].z;}gd=min(gd,cap(p,uSeg[i].xy,uSeg[i].zw,uRad[i].x,uRad[i].y));}return smin(d,gd,5.);}",
+        "float map(vec2 p){float d=1e5,gd=1e5,g=-1.;for(int i=0;i<" + MAXSEG + ";i++){if(i>=uN)break;if(uRad[i].z!=g){d=smin(d,gd,6.);gd=1e5;g=uRad[i].z;}gd=min(gd,cap(p,uSeg[i].xy,uSeg[i].zw,uRad[i].x,uRad[i].y));}return smin(d,gd,6.);}",
         "void main(){",
         " vec2 p=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y)/uDpr;",
         " float d=map(p);",
-        " if(d>18.){o=vec4(0.);return;}",
-        " float sh=(1.-smoothstep(0.,18.,d))*.42*step(0.,d);",
+        // Schatten: je näher (uZ), desto größer und weicher -> 3D-Eindruck
+        " float sr=16.+34.*uZ;",
+        " if(d>sr){o=vec4(0.);return;}",
+        " float sh=(1.-smoothstep(0.,sr,d))*(.42+.2*uZ)*step(0.,d);",
         " if(d>1.){o=vec4(0.,0.,0.,sh);return;}",
-        // saubere Normale aus dem Distanzfeld (keine Bildschirm-Ableitungen -> kein Rauschen)
         " float e=.35;vec2 gd=vec2(map(p+vec2(e,0.))-map(p-vec2(e,0.)),map(p+vec2(0.,e))-map(p-vec2(0.,e)))/(2.*e);",
-        " float th=4.2;float x=clamp(-d,0.,th);float h=sqrt(max(th*th-(th-x)*(th-x),1e-3));",
+        " float th=4.2+3.*uZ;float x=clamp(-d,0.,th);float h=sqrt(max(th*th-(th-x)*(th-x),1e-3));",
         " vec3 N=normalize(vec3(gd*(th-x)/h,1.));",
         " vec3 V=vec3(0.,0.,1.);",
         " vec3 L1=normalize(vec3(-.5,-.65,.58));vec3 L2=normalize(vec3(.8,.35,.5));",
@@ -449,12 +487,11 @@
         " float s1b=pow(max(dot(reflect(-L1,N),V),0.),12.);",
         " float s2=pow(max(dot(reflect(-L2,N),V),0.),30.);",
         " float fr=pow(1.-N.z,3.);",
-        // Umgebungsspiegelung: dunkles Studio mit zwei Lichtstreifen
         " float env=smoothstep(.55,.9,N.y*-.8+N.x*-.3+.5)*.10+exp(-pow((N.x*.9-N.y*.4-.35+.05*sin(uTime*.6))*7.,2.))*.12;",
         " vec3 col=vec3(.004,.005,.007);",
         " col+=env*vec3(.85,.9,1.);",
         " col+=s1b*vec3(.08,.085,.1);",
-        " col+=s1*vec3(1.)*1.3;",
+        " col+=s1*vec3(1.)*(1.3+.6*uZ);",
         " col+=s2*vec3(.5,.62,1.)*.45;",
         " col+=fr*mix(vec3(.38,.42,.75),vec3(.62,.4,.8),.5+.5*sin(uTime*.8+p.x*.02))*.5;",
         " float a=clamp(.5-d*uDpr,0.,1.);",
@@ -470,7 +507,7 @@
         var buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
         var loc = gl.getAttribLocation(glProg, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-        ["uRes", "uDpr", "uTime", "uN", "uSeg", "uRad"].forEach(function (n) { uLoc[n] = gl.getUniformLocation(glProg, n); });
+        ["uRes", "uDpr", "uTime", "uN", "uSeg", "uRad", "uZ"].forEach(function (n) { uLoc[n] = gl.getUniformLocation(glProg, n); });
         gl.clearColor(0, 0, 0, 0);
       } catch (e) { gl = null; }
     }
@@ -482,108 +519,226 @@
       return [u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0],
               u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]];
     };
+    var bx0, by0, bx1, by1; // Bounding-Box für den Scissor
     function addSeg(ax, ay, bx, by, ra, rb) {
       if (nSeg >= MAXSEG) return;
       seg[nSeg * 4] = ax; seg[nSeg * 4 + 1] = ay; seg[nSeg * 4 + 2] = bx; seg[nSeg * 4 + 3] = by;
       rad[nSeg * 4] = ra; rad[nSeg * 4 + 1] = rb; rad[nSeg * 4 + 2] = grp; nSeg++;
+      var m = Math.max(ra, rb);
+      bx0 = Math.min(bx0, ax - m, bx - m); bx1 = Math.max(bx1, ax + m, bx + m);
+      by0 = Math.min(by0, ay - m, by - m); by1 = Math.max(by1, ay + m, by + m);
     }
-    var lastRect = null, ex = 0, ey = 0;
+    // Punkt auf dem Rand eines Pill-Buttons (u = 0..1 einmal herum), leicht nach außen versetzt
+    function rimPoint(r, u, out) {
+      var w = r.width, h = r.height, rr = Math.min(h / 2, w / 2), sw = w - 2 * rr;
+      var per = 2 * sw + 2 * Math.PI * rr, s = ((u % 1) + 1) % 1 * per, R2 = rr + out;
+      var cx1 = r.left + rr, cx2 = r.right - rr, cy = r.top + h / 2;
+      if (s < sw) return [cx1 + s, cy - R2];
+      s -= sw;
+      if (s < Math.PI * rr) { var a = -Math.PI / 2 + s / rr; return [cx2 + Math.cos(a) * R2, cy + Math.sin(a) * R2]; }
+      s -= Math.PI * rr;
+      if (s < sw) return [cx2 - s, cy + R2];
+      s -= sw; var b = Math.PI / 2 + s / rr; return [cx1 + Math.cos(b) * R2, cy + Math.sin(b) * R2];
+    }
+
     function venomDraw(now) {
       var dt = Math.min(50, now - vLast) / 1000; vLast = now; vT += dt;
-      var goal = venomTarget ? 1 : 0;
-      vStrength += (goal - vStrength) * Math.min(1, dt * (goal ? 3.2 : 5));
-      if (venomTarget) lastRect = venomTarget.getBoundingClientRect();
+      var t = vT;
+      // Ziel bestimmen: Maus nah an Button > gehaltener Finger > wichtigstes Klickziel im Bild
+      var hov = (!isTouch && mx > -50) ? pickHover() : null;
+      if (menuOpen) { T = null; grab = false; }
+      else if (hov) { T = hov; grab = true; }
+      else if (isTouch && touchHeld) { T = touchTarget; grab = true; }
+      else { T = pickGuide(); grab = false; }
+      setHeld(menuOpen ? null : T);
+      // Scroll-Tempo -> 3D-Ausfall zum Betrachter
+      var sy = scrollY; vel = vel * 0.8 + (sy - lastSY) * 0.2; lastSY = sy;
+      Zt = Math.min(1, Math.abs(vel) / (isTouch ? 26 : 34));
+      Z += (Zt - Z) * Math.min(1, dt * (Zt > Z ? 7 : 2.2));
+      grabS += ((grab ? 1 : 0) - grabS) * Math.min(1, dt * (grab ? 4 : 5));
+      alive += ((T ? 1 : 0) - alive) * Math.min(1, dt * (T ? 2.5 : 4));
+
       gl.disable(gl.SCISSOR_TEST); gl.clear(gl.COLOR_BUFFER_BIT);
-      if (!isTouch) cur.classList.toggle("venom-on", vStrength > 0.15);
-      if ((vStrength < 0.01 && !venomTarget) || !lastRect) { vRaf = 0; return; }
-      // Cursor-Position weich nachziehen (Masse hat Trägheit)
+      if (!isTouch) cur.classList.toggle("venom-on", grabS > 0.3);
+      if (alive < 0.01 && !T) { vRaf = 0; return; }
+
+      var r = T ? T.getBoundingClientRect() : null;
+      if (!r) { vRaf = requestAnimationFrame(venomDraw); return; }
+      // Andockpunkt am Button: zum Greifpunkt hin, sonst obere linke Rundung
       ex += (mx - ex) * Math.min(1, dt * 14); ey += (my - ey) * Math.min(1, dt * 14);
-      if (vStrength < 0.02) { ex = mx; ey = my; }
-      var r = lastRect, s = vStrength, t = vT;
-      var ax = Math.max(r.left + 14, Math.min(r.right - 14, ex)), ay = Math.max(r.top + 4, Math.min(r.bottom - 4, ey));
-      // Andockpunkt leicht in den Button hinein
-      var cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
-      ax += (cx - ax) * 0.08; ay += (cy - ay) * 0.25;
-      var vx = ex - ax, vy = ey - ay, len = Math.sqrt(vx * vx + vy * vy) || 1, nx = -vy / len, ny = vx / len;
-      nSeg = 0; grp = 0;
-      // Tropfen am Button
-      var TK = isTouch ? 1.7 : 1; // Touch: kräftigere Masse für kleine Displays
-      addSeg(ax - nx * 16 * s, ay - ny * 16 * s, ax + nx * 16 * s, ay + ny * 16 * s, 5.5 * TK * s + 1, 5.5 * TK * s + 1);
-      grp++;
-      // Hülle um den Cursor: rotierender, pulsierender Ring aus Masse
-      var ringR = (isTouch ? 26 : 15) + 2.5 * Math.sin(t * 3.2), arc = 5.6 * s, steps = isTouch ? 10 : 12, a0 = t * 1.6;
-      var prevx = ex + Math.cos(a0) * ringR, prevy = ey + Math.sin(a0) * ringR;
-      for (var k = 1; k <= steps; k++) {
-        var aa = a0 + arc * k / steps, rr = ringR + 1.8 * Math.sin(t * 5 + k);
-        var px = ex + Math.cos(aa) * rr, py = ey + Math.sin(aa) * rr;
-        var th = (1.4 + 1.3 * Math.sin(k / steps * 3.14)) * TK * s + 0.4;
-        addSeg(prevx, prevy, px, py, th, th); prevx = px; prevy = py;
-      }
-      // Ranken
-      var NT = isTouch ? 5 : 6, ns = isTouch ? 8 : 9;
-      for (var i = 0; i < NT; i++) {
-        var ph = i * 6.2832 / NT;
-        var spread = (i - (NT - 1) / 2) * 9;
-        var p0 = [ax + nx * spread, ay + ny * spread];
-        var orbit = t * 1.35 + ph, rr2 = ringR + 1;
-        var end = [ex + Math.cos(orbit) * rr2, ey + Math.sin(orbit) * rr2];
-        var fan = (i - (NT - 1) / 2) * (10 + len * 0.16);
-        var w1 = fan + Math.sin(t * 1.7 + ph * 1.7) * (12 + len * 0.08), w2 = Math.cos(t * 1.5 + ph) * 22;
-        var p1 = [p0[0] + vx * 0.38 + nx * w1, p0[1] + vy * 0.38 + ny * w1];
-        var p2 = [ex + Math.cos(orbit - 2.1) * (rr2 + 30) + nx * w2 * 0.5, ey + Math.sin(orbit - 2.1) * (rr2 + 30) + ny * w2 * 0.5];
-        var reach = Math.max(0, Math.min(1, s * 1.25 - i * 0.04));
-        if (reach <= 0) continue;
+      if (grabS < 0.02) { ex = mx; ey = my; }
+      var Ax, Ay;
+      if (grab) { Ax = Math.max(r.left + 14, Math.min(r.right - 14, ex)); Ay = Math.max(r.top + 4, Math.min(r.bottom - 4, ey)); }
+      else { var rp = rimPoint(r, 0.93 + 0.02 * Math.sin(t * 0.7), 0); Ax = rp[0]; Ay = rp[1]; }
+      // Körper folgt mit Federträgheit -> sichtbares "Hinziehen"
+      var k = Math.min(1, dt * (Z > 0.2 ? 2.6 : 3.4));
+      var Tx = Ax + (innerWidth * 0.5 - Ax) * 0.55 * Z, Ty = Ay + (innerHeight * 0.48 - Ay) * 0.55 * Z;
+      Px += (Tx - Px) * k; Py += (Ty - Py) * k;
+      var travel = Math.sqrt((Ax - Px) * (Ax - Px) + (Ay - Py) * (Ay - Py));
+
+      // 3D: Masse kommt dem Betrachter entgegen -> Ausdehnung um die Bildschirmmitte
+      var S = (1 + 0.85 * Z) * alive, cX = innerWidth / 2, cY = innerHeight / 2, zoom = 1 + 0.06 * Z;
+      var Pzx = cX + (Px - cX) * zoom, Pzy = cY + (Py - cY) * zoom;
+      var TK = isTouch ? 1.35 : 1;
+
+      nSeg = 0; grp = 0; bx0 = by0 = 1e9; bx1 = by1 = -1e9;
+      // Körper (atmend, beim Scrollen stark anschwellend)
+      var br = ((11 + 2 * Math.sin(t * 2.3)) * TK + 38 * Z) * alive;
+      addSeg(Pzx - 8 * S, Pzy - 2 * Z * Math.sin(t * 3), Pzx + 8 * S, Pzy + 2 * Math.sin(t * 1.7), br, br * 0.9);
+      // Ausläufer rund um den Körper: in Ruhe kurze Stacheln, beim Ausfall lange, peitschende Arme
+      var NP = grabS > 0.02 ? 3 : 6;
+      for (var pj = 0; pj < NP; pj++) {
         grp++;
-        var q = p0;
-        for (k = 1; k <= ns; k++) {
-          var tt = reach * k / ns;
-          var pt = bez(p0, p1, p2, end, tt);
-          // lebendige Welle quer zur Ranke, an den Enden gedämpft
-          var wv = Math.sin(tt * 9.4 - t * 3.2 + ph) * 5.5 * s * Math.sin(Math.min(1, tt) * 3.1416);
-          pt = [pt[0] + nx * wv, pt[1] + ny * wv];
-          var ra = Math.pow(1 - (k - 1) / ns, 1.5) * 5.6 * TK * s + 0.8 * TK, rb = Math.pow(1 - k / ns, 1.5) * 5.6 * TK * s + 0.8 * TK;
-          addSeg(q[0], q[1], pt[0], pt[1], ra, rb); q = pt;
+        var pa = pj * 6.2832 / NP + t * 0.35 + 0.4 * Math.sin(t * 0.9 + pj * 1.3);
+        var zj = Z * (0.6 + 0.4 * Math.sin(pj * 2.1 + 1));
+        var plen = ((7 + 5 * Math.sin(t * 1.8 + pj)) * (1 - Z) + (55 + 85 * zj) * Z) * alive;
+        var cvv = 0.5 * Math.sin(t * 2.4 + pj * 1.7);
+        var pq = [Pzx + Math.cos(pa) * br * 0.7, Pzy + Math.sin(pa) * br * 0.7];
+        for (var pk = 1; pk <= 4; pk++) {
+          var pf = pk / 4, ang = pa + cvv * pf;
+          var pp = [Pzx + Math.cos(ang) * (br * 0.7 + plen * pf), Pzy + Math.sin(ang) * (br * 0.7 + plen * pf)];
+          var pr1 = (br * 0.42) * Math.pow(1 - (pk - 1) / 4, 1.2) + 1.2 * TK, pr2 = (br * 0.42) * Math.pow(1 - pf, 1.2) + 1.2 * TK;
+          addSeg(pq[0], pq[1], pp[0], pp[1], pr1, pr2); pq = pp;
         }
-        grp++;
-        // Tropfen, der die Ranke entlang fließt
-        var ft = ((t * 0.55 + i / NT) % 1) * reach;
-        var fp = bez(p0, p1, p2, end, ft);
-        var fr = Math.pow(1 - ft, 1.5) * 5.6 * TK * s + 0.8 * TK;
-        addSeg(fp[0], fp[1], fp[0], fp[1], fr + 1.3, fr + 1.3);
       }
-      // Zeichenbereich begrenzen (Scissor) – nur rund um Button und Cursor rechnen
-      var minx = Math.min(r.left, ex) - 90, maxx = Math.max(r.right, ex) + 90, miny = Math.min(r.top, ey) - 90, maxy = Math.max(r.bottom, ey) + 90;
+
+      // Zug zum Ziel, solange der Körper unterwegs ist
+      if (travel > 6) {
+        grp++;
+        var dx = Ax - Pzx, dy = Ay - Pzy, L = Math.sqrt(dx * dx + dy * dy) || 1, nx = -dy / L, ny = dx / L;
+        for (var j = 0; j < 3; j++) {
+          grp++;
+          var off = (j - 1) * 10 * S, q = [Pzx + nx * off, Pzy + ny * off];
+          var c1 = [Pzx + dx * 0.33 + nx * (off * 2.2 + Math.sin(t * 2 + j) * 14), Pzy + dy * 0.33 + ny * (off * 2.2 + Math.sin(t * 2 + j) * 14)];
+          var c2 = [Pzx + dx * 0.7 + nx * Math.cos(t * 1.7 + j) * 12, Pzy + dy * 0.7 + ny * Math.cos(t * 1.7 + j) * 12];
+          for (var kk = 1; kk <= 7; kk++) {
+            var tt = kk / 7, pt = bez([Pzx, Pzy], c1, c2, [Ax, Ay], tt);
+            var ra = (1 - (kk - 1) / 7 * 0.65) * 6.2 * S * TK, rb = (1 - kk / 7 * 0.65) * 6.2 * S * TK;
+            addSeg(q[0], q[1], pt[0], pt[1], ra, rb); q = pt;
+          }
+        }
+      }
+
+      if (grabS > 0.02) {
+        // Ranken greifen nach Maus / Finger und schlingen sich darum
+        var s = grabS * alive;
+        var vx = ex - Ax, vy = ey - Ay, len = Math.sqrt(vx * vx + vy * vy) || 1, gx = -vy / len, gy = vx / len;
+        grp++;
+        var ringR = (isTouch ? 26 : 15) + 2.5 * Math.sin(t * 3.2), arc = 5.6 * s, steps = isTouch ? 10 : 12, a0 = t * 1.6;
+        var prx = ex + Math.cos(a0) * ringR, pry = ey + Math.sin(a0) * ringR;
+        for (var i = 1; i <= steps; i++) {
+          var aa = a0 + arc * i / steps, rrr = ringR + 1.8 * Math.sin(t * 5 + i);
+          var px = ex + Math.cos(aa) * rrr, py = ey + Math.sin(aa) * rrr;
+          var thk = (1.4 + 1.3 * Math.sin(i / steps * 3.14)) * TK * s + 0.4;
+          addSeg(prx, pry, px, py, thk, thk); prx = px; pry = py;
+        }
+        var NT = isTouch ? 4 : 5, ns = 8;
+        for (i = 0; i < NT; i++) {
+          var ph = i * 6.2832 / NT, spread = (i - (NT - 1) / 2) * 9;
+          var p0 = [Ax + gx * spread, Ay + gy * spread];
+          var orbit = t * 1.35 + ph, rr2 = ringR + 1;
+          var end = [ex + Math.cos(orbit) * rr2, ey + Math.sin(orbit) * rr2];
+          var fan = (i - (NT - 1) / 2) * (10 + len * 0.16);
+          var w1 = fan + Math.sin(t * 1.7 + ph * 1.7) * (12 + len * 0.08), w2 = Math.cos(t * 1.5 + ph) * 22;
+          var p1 = [p0[0] + vx * 0.38 + gx * w1, p0[1] + vy * 0.38 + gy * w1];
+          var p2 = [ex + Math.cos(orbit - 2.1) * (rr2 + 30) + gx * w2 * 0.5, ey + Math.sin(orbit - 2.1) * (rr2 + 30) + gy * w2 * 0.5];
+          var reach = Math.max(0, Math.min(1, s * 1.25 - i * 0.04));
+          if (reach <= 0) continue;
+          grp++;
+          var qq = p0;
+          for (var m = 1; m <= ns; m++) {
+            var t2 = reach * m / ns, pt2 = bez(p0, p1, p2, end, t2);
+            var wv = Math.sin(t2 * 9.4 - t * 3.2 + ph) * 5.5 * s * Math.sin(Math.min(1, t2) * 3.1416);
+            pt2 = [pt2[0] + gx * wv, pt2[1] + gy * wv];
+            var r1 = Math.pow(1 - (m - 1) / ns, 1.5) * 5.6 * TK * s + 0.8 * TK, r2 = Math.pow(1 - m / ns, 1.5) * 5.6 * TK * s + 0.8 * TK;
+            addSeg(qq[0], qq[1], pt2[0], pt2[1], r1, r2); qq = pt2;
+          }
+        }
+      } else {
+        // Ruhezustand: Stränge umschlingen den Button und kriechen langsam um ihn herum
+        var hold = alive * Math.max(0, 1 - travel / 120);
+        if (hold > 0.02) {
+          for (var w = 0; w < 4; w++) {
+            grp++;
+            var u0 = 0.86 + w * 0.27 + t * (0.03 + w * 0.01) * (w % 2 ? -1 : 1), ul = (0.24 + 0.06 * Math.sin(t * 0.9 + w)) * hold, sN = 9;
+            var prev = rimPoint(r, u0, 1.5);
+            for (var z = 1; z <= sN; z++) {
+              var uu = u0 + ul * z / sN, pz = rimPoint(r, uu, 1.5 + 1.2 * Math.sin(t * 3 + z + w));
+              var prof = Math.sin(Math.PI * (z - 0.5) / sN);
+              var tk = (1.4 + 4.4 * prof) * hold * S * TK;
+              addSeg(prev[0], prev[1], pz[0], pz[1], tk, tk); prev = pz;
+            }
+          }
+          // ein hängender Faden mit Tropfen unter dem Button
+          grp++;
+          var hx = rimPoint(r, 0.62 + 0.03 * Math.sin(t * 0.8), 1)[0], hy = r.bottom + 1;
+          var hl = (16 + 9 * Math.sin(t * 1.3)) * hold;
+          addSeg(hx, hy, hx + Math.sin(t * 1.1) * 3, hy + hl, 3.6 * hold * TK, 1.6 * hold * TK);
+          addSeg(hx + Math.sin(t * 1.1) * 3, hy + hl + 3, hx + Math.sin(t * 1.1) * 3, hy + hl + 3, 4.4 * hold * TK, 4.4 * hold * TK);
+        }
+      }
+
+      // Bildrate: im Ruhezustand auf dem Handy jedes zweite Bild auslassen (Akku)
+      var settled = travel < 2 && Z < 0.03 && grabS < 0.02;
+      if (settled && (frameSkip++ & 1)) { vRaf = requestAnimationFrame(venomDraw); return; }
+
+      var pad = 20 + 34 * Z;
+      var minx = bx0 - pad, maxx = bx1 + pad, miny = by0 - pad, maxy = by1 + pad;
       gl.enable(gl.SCISSOR_TEST);
-      gl.scissor(Math.max(0, Math.floor(minx * dpr)), Math.max(0, Math.floor((innerHeight - maxy) * dpr)), Math.ceil((maxx - minx) * dpr), Math.ceil((maxy - miny) * dpr));
-      gl.uniform2f(uLoc.uRes, cv.width, cv.height); gl.uniform1f(uLoc.uDpr, dpr); gl.uniform1f(uLoc.uTime, t);
+      gl.scissor(Math.max(0, Math.floor(minx * dpr)), Math.max(0, Math.floor((innerHeight - maxy) * dpr)), Math.max(1, Math.ceil((maxx - minx) * dpr)), Math.max(1, Math.ceil((maxy - miny) * dpr)));
+      gl.uniform2f(uLoc.uRes, cv.width, cv.height); gl.uniform1f(uLoc.uDpr, dpr); gl.uniform1f(uLoc.uTime, t); gl.uniform1f(uLoc.uZ, Z);
       gl.uniform1i(uLoc.uN, nSeg); gl.uniform4fv(uLoc.uSeg, seg); gl.uniform4fv(uLoc.uRad, rad);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       vRaf = requestAnimationFrame(venomDraw);
     }
-    if (!isTouch) addEventListener("scroll", function () { if (venomTarget) { venomMove(); } }, { passive: true });
+
+    // Touch: Finger halten -> Masse greift vom nächsten Klickziel nach dem Finger; Wischen -> sie bleibt am Ziel
+    var touchHeld = false, touchTarget = null, tStart = null;
     if (isTouch && gl) {
-      // Antippen/Festhalten: Masse erscheint am Finger und greift zum nächsten Button.
-      // Wischen (Scrollen): sofort zurückziehen, damit nichts ruckelt.
-      var tStart = null, holdTimer = 0;
-      var retract = function () { tStart = null; clearTimeout(holdTimer); venomTarget = null; venomKick(); };
       addEventListener("touchstart", function (e) {
         if (menuOpen || e.touches.length > 1) return;
         var tc = e.touches[0]; mx = tc.clientX; my = tc.clientY; tStart = [mx, my];
-        clearTimeout(holdTimer); venomPick();
+        touchTarget = pickNearestCTA(); touchHeld = !!touchTarget; venomKick();
       }, { passive: true });
       addEventListener("touchmove", function (e) {
         if (!tStart) return;
         var tc = e.touches[0]; mx = tc.clientX; my = tc.clientY;
-        if (Math.abs(mx - tStart[0]) + Math.abs(my - tStart[1]) > 14) retract();
+        if (Math.abs(mx - tStart[0]) + Math.abs(my - tStart[1]) > 14) { tStart = null; touchHeld = false; }
       }, { passive: true });
-      addEventListener("touchend", function () {
-        if (!tStart) return;
-        tStart = null; clearTimeout(holdTimer);
-        holdTimer = setTimeout(function () { venomTarget = null; venomKick(); }, 900);
-      }, { passive: true });
-      addEventListener("touchcancel", retract, { passive: true });
-      addEventListener("scroll", function () { if (venomTarget && !tStart) retract(); }, { passive: true });
+      var endTouch = function () { if (!tStart) return; tStart = null; setTimeout(function () { touchHeld = false; }, 700); };
+      addEventListener("touchend", endTouch, { passive: true });
+      addEventListener("touchcancel", function () { tStart = null; touchHeld = false; }, { passive: true });
     }
+    // Start bei der ersten Interaktion (Scrollen, Maus, Finger, Taste): die Masse taucht aus der
+    // Bildmitte auf (Z = 1) und kriecht zum ersten Ziel. So belastet sie das Laden der Seite nicht.
+    if (gl) {
+      var startEvents = ["scroll", "wheel", "pointermove", "touchstart", "keydown"];
+      var startV = function (e) {
+        if (vStarted) return;
+        if (e && e.type === "pointermove" && !(e.movementX || e.movementY)) return; // künstliches Ereignis beim Laden
+        vStarted = true;
+        startEvents.forEach(function (ev) { removeEventListener(ev, startV, true); });
+        Z = 1; Px = innerWidth / 2; Py = innerHeight * 0.45; venomKick();
+      };
+      startEvents.forEach(function (ev) { addEventListener(ev, startV, { passive: true, capture: true }); });
+      addEventListener("scroll", venomKick, { passive: true });
+      document.addEventListener("visibilitychange", function () { if (!document.hidden) venomKick(); });
+    }
+
   }
+
+
+  /* ---------- Teilen ---------- */
+  var toast = $(".toast"), toastT = 0;
+  function showToast(msg) { if (!toast) return; toast.textContent = msg; toast.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(function () { toast.classList.remove("show"); }, 2600); }
+  $$("[data-share]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var data = { title: "EENS ONE", text: "Rap, Hip-Hop & R&B von EENS, Nado & Lara – schau dir das an:", url: "https://eensmusic.com/?utm_source=share&utm_medium=" + (navigator.share ? "native" : "link") };
+      if (navigator.share) { navigator.share(data).catch(function () {}); return; }
+      var done = function () { showToast("Link kopiert – jetzt teilen"); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(data.url).then(done, function () { showToast(data.url); });
+      else showToast(data.url);
+    });
+  });
 
 })();

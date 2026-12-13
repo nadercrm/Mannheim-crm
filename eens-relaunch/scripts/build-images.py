@@ -26,3 +26,16 @@ save(Image.open(os.path.join(A, "ein-platz-bleibt-frei.png")).convert("RGB"), "c
 for n in ["eens", "nado", "lara"]:
     save(Image.open(os.path.join(A, n + ".webp")).convert("RGB"), f"artist-{n}.webp", 720, 72)
 save(Image.open(os.path.join(A, "inner.webp")).convert("RGB"), "inner.webp", 1050, 70)
+
+# Vorschaubild zum Teilen (WhatsApp, iMessage, Social): 1200x630, Schiff-Motiv + silbernes Logo
+from PIL import ImageFilter, ImageDraw
+hp = Image.open(os.path.join(out, "hero-poster.webp")).convert("RGB")
+og = hp.resize((1200, 675), Image.LANCZOS).crop((0, 22, 1200, 652))
+shade = Image.new("L", og.size, 0); d = ImageDraw.Draw(shade)
+for x in range(og.width):
+    d.line([(x, 0), (x, og.height)], fill=int(max(0, 215 - x * 0.34)))
+og = Image.composite(Image.new("RGB", og.size, (6, 7, 8)), og, shade)
+lg = logo.copy(); lg.thumbnail((380, 380), Image.LANCZOS)
+og.paste(lg, (90, (og.height - lg.height) // 2), lg)
+og.save(os.path.join(out, "og-eens.jpg"), "JPEG", quality=86, optimize=True, progressive=True)
+print("og-eens.jpg", og.size, os.path.getsize(os.path.join(out, "og-eens.jpg")))
