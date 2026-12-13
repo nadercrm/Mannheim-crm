@@ -1,4 +1,4 @@
-# Übergabe: Relaunch eensmusic.com (EENS ONE) – Stand 13.12.2026
+# Übergabe: Relaunch eensmusic.com (EENS ONE) – Stand 13.12.2026 (mit Intro)
 
 Dieses Dokument enthält alles, was ein anderer Assistent (z. B. ChatGPT) braucht, um an der Website
 weiterzuarbeiten: Ziel, Regeln, Architektur, Cloudflare-Setup, Deploy-Ablauf, Entscheidungen, bekannte
@@ -160,6 +160,7 @@ bei Vorschau zusätzlich `PREVIEW` plain_text „1“) – einmal sind beim Upda
 
 | Effekt | Gerät | Hinweise |
 |---|---|---|
+| **Intro** | alle | Einmal pro Besuch (`sessionStorage` „eens-intro“): Logo in der Mitte, Venom kreist mit Schweif immer schneller darum (`drawIntro`), nach 2,4 s Übergang auf die Seite, Venom springt (Z = 1) zum ersten Spotify-Button. Tippen/Klicken/Scrollrad/Taste überspringt. CSS-Sicherheitsnetz blendet das Intro auch ohne JS nach 2,8 s aus. Keine Blur-/Glanz-Animationen im Intro (kosteten Performance). |
 | **Venom-Wesen** (WebGL2-Shader, Signed Distance Fields) | Desktop + Handy | Dauerhafte, schwarz glänzende Masse. Startet erst bei der **ersten echten Interaktion** (Scroll/Wheel/Mausbewegung/Touch/Taste). Schnellt beim Scrollen in 3D nach vorn (Variable `Z`), kriecht zum wichtigsten **Spotify-/Teilen-Ziel** im Bild (`guideTargets`), umschlingt es (`.venom-held` leuchtet). Maus nah an Button → Ranken umschlingen den Mauszeiger. Finger halten → greift vom nächsten Button zum Finger. Auf Geräten ohne GPU (SwiftShader/llvmpipe/Software) **aus**; `?venom=force` erzwingt (nur für Tests). |
 | Magnetische Buttons | Desktop | Klasse `.magnetic` |
 | Lichtschein folgt Maus, Hero-Spotlight | Desktop | `.cursor-glow`, `.hero-spot` |
@@ -213,6 +214,9 @@ Download-Trick (Drive-Dateien sind privat): Kopie anlegen → Kopie „Jeder mit
 - **Venom und Lighthouse:** Lighthouse läuft ohne GPU → Venom ist dort aus. Startet Venom beim Laden, fällt die Performance auf ~70. Deshalb Start nur bei echter Interaktion (Chromium sendet beim Laden ein künstliches `pointermove` mit movementX/Y = 0 → wird ignoriert).
 - **KV-Cache:** `cacheTtl` 60 s (HTML) bzw. 300 s (Dateien). Deshalb versionierte Dateinamen für CSS/JS. Medien-Dateinamen sind nicht versioniert (bei Austausch eines Videos neuen Namen wählen, sonst halten Browser die alte Datei ein Jahr).
 - Kein `prefers-reduced-motion` mehr – Wunsch des Auftraggebers.
+- **Venom-Flackern auf Handys:** Zeichenfläche nie leeren, wenn ein Bild übersprungen wird (Leeren erst in `flush()` direkt vor dem Zeichnen).
+- **Venom-Versatz auf Handys:** Canvas-Größe per JS exakt auf `innerWidth`/`innerHeight` setzen, nicht `100vh` (Adressleiste!).
+- **Touch:** Venom reagiert nicht auf normales Scrollen; erst Finger ~0,45 s still halten → Griff. Ziele wechseln mit Hysterese (`stableGuide`).
 
 ---
 
@@ -238,12 +242,12 @@ Performance 99, Barrierefreiheit 100, CLS 0, LCP ~1,9 s. (Best Practices 93 und 
 
 Unten folgt **jede Datei vollständig** (Stand Commit siehe Kopfzeile jeder Datei).
 
-Commit: `82a6530` · Branch: `claude/website-background-videos-ck3kqp`
+Commit: `5339e28` · Branch: `claude/website-background-videos-ck3kqp`
 
 Inhalt dieses Abschnitts:
-- `eens-relaunch/src/index.html` (363 Zeilen)
-- `eens-relaunch/src/site.css` (414 Zeilen)
-- `eens-relaunch/src/site.js` (784 Zeilen)
+- `eens-relaunch/src/index.html` (366 Zeilen)
+- `eens-relaunch/src/site.css` (427 Zeilen)
+- `eens-relaunch/src/site.js` (860 Zeilen)
 - `eens-relaunch/worker/worker.js` (112 Zeilen)
 - `eens-relaunch/scripts/build-site.sh` (11 Zeilen)
 - `eens-relaunch/scripts/build-media.sh` (66 Zeilen)
@@ -286,6 +290,9 @@ Inhalt dieses Abschnitts:
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://eensmusic.com/#organization","name":"EENS ONE","url":"https://eensmusic.com/","email":"contact@eensmusic.com","sameAs":["https://www.instagram.com/eens_official/","https://www.tiktok.com/@eens.official"],"description":"Unabhängiges Musiklabel für Deutschrap, Hip-Hop und R&B."},{"@type":"WebSite","@id":"https://eensmusic.com/#website","url":"https://eensmusic.com/","name":"EENS ONE","inLanguage":"de","publisher":{"@id":"https://eensmusic.com/#organization"}},{"@type":"MusicGroup","@id":"https://eensmusic.com/#eens","name":"EENS","genre":["Deutschrap","Hip-Hop","R&B"],"description":"EENS ist ein KI-generiertes, maskiertes Rap-Duo von EENS ONE.","sameAs":["https://open.spotify.com/artist/3g49F3UXe5yHol0EzOYQRy","https://music.apple.com/de/artist/eens/1832702690","https://music.youtube.com/@eens_official","https://www.instagram.com/eens_official/","https://www.tiktok.com/@eens.official"]},{"@type":"MusicGroup","@id":"https://eensmusic.com/#nado","name":"Nado","genre":["Deutschrap","Hip-Hop"],"description":"Nado ist ein KI-generierter, fiktiver Rapper von EENS ONE.","sameAs":["https://open.spotify.com/artist/6rwqTrNLO4Mo8DHc6JGeNd"]}]}</script>
 </head>
 <body>
+<div class="intro" aria-hidden="true">
+  <div class="intro-logo-wrap"><img class="intro-logo" src="/media/logo-1200.webp" width="1200" height="714" alt="" decoding="async" fetchpriority="high"><span class="logo-shine intro-shine"></span></div>
+</div>
 <a class="skip" href="#main">Zum Inhalt springen</a>
 <div class="aurora" aria-hidden="true"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
 <div class="cursor-glow" aria-hidden="true"></div>
@@ -1036,6 +1043,19 @@ button.btn{appearance:none;cursor:pointer;font-family:var(--sans)}
 .btn-ghost svg{width:18px;height:18px}
 .reel-cta{margin-top:22px}
 .about .link-row{grid-column:1/-1;margin-top:8px}
+
+/* ================= Intro: Logo, um das Venom immer schneller kreist ================= */
+.intro{position:fixed;inset:0;z-index:78;display:grid;place-items:center;background:radial-gradient(60% 50% at 50% 50%,#101218 0%,#060708 70%);pointer-events:auto;cursor:pointer;
+  animation:introAuto .8s var(--ease-out) 2.8s forwards} /* Sicherheitsnetz ohne JS: blendet sich selbst aus */
+.intro.intro-js{animation:none}
+.intro.intro-out{opacity:0;visibility:hidden;pointer-events:none;transform:scale(1.06);transition:opacity .9s var(--ease-out),transform 1.1s var(--ease-out),visibility 0s linear .9s}
+.intro.intro-gone{display:none}
+@keyframes introAuto{to{opacity:0;visibility:hidden}}
+.intro-logo-wrap{position:relative;width:min(58vw,360px);animation:introLogo 2.4s var(--ease-out) both}
+.intro-logo{width:100%;height:auto}
+.intro-shine{display:none}
+@keyframes introLogo{0%{opacity:0;transform:scale(.86)}35%{opacity:1}100%{opacity:1;transform:scale(1)}}
+html.intro-on{overflow:hidden}
 ````
 
 ### `eens-relaunch/src/site.js`
@@ -1055,6 +1075,29 @@ button.btn{appearance:none;cursor:pointer;font-family:var(--sans)}
   var lite = !desktop || !finePointer;
   if (!reduced) doc.classList.add("js");
   var $ = function (s, r) { return (r || document).querySelector(s); };
+
+  /* ---------- Intro (einmal pro Besuch): Logo, Venom kreist immer schneller, dann geht's auf die Seite ---------- */
+  var introEl = document.querySelector(".intro"), introActive = false, introStart = performance.now(), INTRO_MS = 2400;
+  var introEndHooks = [];
+  (function () {
+    if (!introEl) return;
+    introEl.classList.add("intro-js");
+    var seen = false;
+    try { seen = sessionStorage.getItem("eens-intro") === "1"; } catch (e) {}
+    // schon gesehen, oder Script kam so spät, dass sich das Intro per CSS bereits ausgeblendet hat
+    if (seen || performance.now() > 2500) { introEl.classList.add("intro-gone"); return; }
+    try { sessionStorage.setItem("eens-intro", "1"); } catch (e) {}
+    introActive = true; doc.classList.add("intro-on");
+    var endIntro = function () {
+      if (!introActive) return;
+      introActive = false; doc.classList.remove("intro-on");
+      introEl.classList.add("intro-out");
+      setTimeout(function () { introEl.classList.add("intro-gone"); }, 1000);
+      introEndHooks.forEach(function (f) { f(); });
+    };
+    setTimeout(endIntro, INTRO_MS);
+    ["pointerdown", "touchstart", "wheel", "keydown"].forEach(function (ev) { addEventListener(ev, endIntro, { passive: true }); });
+  })();
   var $$ = function (s, r) { return [].slice.call((r || document).querySelectorAll(s)); };
 
   /* ---------- Text in Wörter teilen (Reveal & Scroll-Fill) ---------- */
@@ -1612,6 +1655,8 @@ button.btn{appearance:none;cursor:pointer;font-family:var(--sans)}
     function venomDraw(now) {
       var dt = Math.min(50, now - vLast) / 1000; vLast = now; vT += dt;
       var t = vT;
+      if (cvW !== innerWidth || cvH !== innerHeight) sizeCanvas();
+      if (introActive) { drawIntro(now, t); vRaf = requestAnimationFrame(venomDraw); return; }
       // Ziel bestimmen: Maus nah an Button > gehaltener Finger > wichtigstes Klickziel im Bild
       var hov = (!isTouch && mx > -50) ? pickHover() : null;
       if (menuOpen) { T = null; grab = false; }
@@ -1750,17 +1795,67 @@ button.btn{appearance:none;cursor:pointer;font-family:var(--sans)}
       var settled = travel < 2 && Z < 0.03 && grabS < 0.02;
       if (settled && (frameSkip++ & 1)) { vRaf = requestAnimationFrame(venomDraw); return; }
 
-      // erst jetzt löschen: übersprungene Bilder (oben) lassen das letzte Bild stehen, nichts flackert
+      flush(t, Z);
+      vRaf = requestAnimationFrame(venomDraw);
+    }
+    // Zeichnen: erst jetzt löschen (übersprungene Bilder lassen das letzte Bild stehen, nichts flackert)
+    function flush(t, Zv) {
       gl.disable(gl.SCISSOR_TEST); gl.clear(gl.COLOR_BUFFER_BIT);
-      var pad = 20 + 34 * Z;
+      var pad = 20 + 34 * Zv;
       var minx = bx0 - pad, maxx = bx1 + pad, miny = by0 - pad, maxy = by1 + pad;
       gl.enable(gl.SCISSOR_TEST);
       gl.scissor(Math.max(0, Math.floor(minx * dpr)), Math.max(0, Math.floor((innerHeight - maxy) * dpr)), Math.max(1, Math.ceil((maxx - minx) * dpr)), Math.max(1, Math.ceil((maxy - miny) * dpr)));
-      gl.uniform2f(uLoc.uRes, cv.width, cv.height); gl.uniform1f(uLoc.uDpr, dpr); gl.uniform1f(uLoc.uTime, t); gl.uniform1f(uLoc.uZ, Z);
+      gl.uniform2f(uLoc.uRes, cv.width, cv.height); gl.uniform1f(uLoc.uDpr, dpr); gl.uniform1f(uLoc.uTime, t); gl.uniform1f(uLoc.uZ, Zv);
       gl.uniform1i(uLoc.uN, nSeg); gl.uniform4fv(uLoc.uSeg, seg); gl.uniform4fv(uLoc.uRad, rad);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      vRaf = requestAnimationFrame(venomDraw);
     }
+    // Intro: Masse kreist mit Schweif immer schneller um das Logo und greift zwischendurch nach ihm
+    var introLogo = $(".intro-logo"), iPx = 0, iPy = 0;
+    function drawIntro(now, t) {
+      var lr = introLogo ? introLogo.getBoundingClientRect() : { left: innerWidth / 2 - 150, top: innerHeight / 2 - 90, width: 300, height: 180 };
+      var lcx = lr.left + lr.width / 2, lcy = lr.top + lr.height / 2;
+      var rx = lr.width * 0.66, ry = lr.height * 0.82;
+      var ti = (now - introStart) / 1000;
+      var grow = Math.min(1, ti / 0.45);
+      var ang = -1.6 + 2.0 * ti + 2.7 * ti * ti;              // Winkel: Beschleunigung
+      var speed = 2.0 + 5.4 * ti;                              // rad/s
+      var TK = isTouch ? 1.2 : 1.45, Zi = 0.15 + 0.45 * Math.min(1, ti / (INTRO_MS / 1000));
+      var bxp = lcx + Math.cos(ang) * rx, byp = lcy + Math.sin(ang) * ry;
+      nSeg = 0; grp = 0; bx0 = by0 = 1e9; bx1 = by1 = -1e9;
+      // Kopf
+      var hr = (10 + 2 * Math.sin(t * 6)) * TK * grow * (1 + 0.35 * Zi);
+      addSeg(bxp, byp, bxp, byp, hr, hr);
+      // Schweif entlang der Bahn – wird mit dem Tempo länger
+      grp++;
+      var NTL = 14, dA = (0.07 + 0.022 * speed) * grow, prev = [bxp, byp];
+      for (var i = 1; i <= NTL; i++) {
+        var a2 = ang - dA * i, wob = Math.sin(t * 7 + i * 0.9) * 4 * grow;
+        var px2 = lcx + Math.cos(a2) * (rx + wob), py2 = lcy + Math.sin(a2) * (ry + wob);
+        var r1 = hr * Math.pow(1 - (i - 1) / NTL, 1.1) * 0.85 + 0.8, r2 = hr * Math.pow(1 - i / NTL, 1.1) * 0.85 + 0.8;
+        addSeg(prev[0], prev[1], px2, py2, r1, r2); prev = [px2, py2];
+      }
+      // zwei Ranken greifen nach innen zum Logo
+      for (var j = 0; j < 2; j++) {
+        grp++;
+        var reach = (0.45 + 0.25 * Math.sin(t * 2.3 + j * 2)) * grow;
+        var tx = bxp + (lcx - bxp) * reach + Math.sin(t * 3 + j) * 10, ty = byp + (lcy - byp) * reach + Math.cos(t * 2.6 + j) * 8;
+        var q = [bxp, byp];
+        for (var k2 = 1; k2 <= 5; k2++) {
+          var f = k2 / 5, w = Math.sin(f * 3.14) * (j ? -9 : 9);
+          var nx2 = -(ty - byp), ny2 = tx - bxp, nl = Math.sqrt(nx2 * nx2 + ny2 * ny2) || 1;
+          var pp = [bxp + (tx - bxp) * f + nx2 / nl * w, byp + (ty - byp) * f + ny2 / nl * w];
+          addSeg(q[0], q[1], pp[0], pp[1], hr * 0.45 * (1 - (k2 - 1) / 5) + 0.8, hr * 0.45 * (1 - f) + 0.8); q = pp;
+        }
+      }
+      iPx = bxp; iPy = byp;
+      flush(t, Zi);
+    }
+    // Ende des Intros: Masse springt vom Logo los (3D-Ausfall) und rankt sich an den ersten Button
+    introEndHooks.push(function () {
+      if (!gl) return;
+      if (iPx || iPy) { Px = iPx; Py = iPy; }
+      Z = 1; alive = 1; venomKick();
+    });
 
     // Touch: Finger halten -> Masse greift vom nächsten Klickziel nach dem Finger; Wischen -> sie bleibt am Ziel
     var touchHeld = false, touchTarget = null, tStart = null;
@@ -1804,6 +1899,7 @@ button.btn{appearance:none;cursor:pointer;font-family:var(--sans)}
         Z = 1; Px = innerWidth / 2; Py = innerHeight * 0.45; venomKick();
       };
       startEvents.forEach(function (ev) { addEventListener(ev, startV, { passive: true, capture: true }); });
+      if (introActive) { vStarted = true; venomKick(); }
       addEventListener("scroll", venomKick, { passive: true });
       document.addEventListener("visibilitychange", function () { if (!document.hidden) venomKick(); });
     }

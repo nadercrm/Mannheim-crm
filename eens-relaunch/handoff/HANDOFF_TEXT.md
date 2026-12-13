@@ -1,4 +1,4 @@
-# Übergabe: Relaunch eensmusic.com (EENS ONE) – Stand 13.12.2026
+# Übergabe: Relaunch eensmusic.com (EENS ONE) – Stand 13.12.2026 (mit Intro)
 
 Dieses Dokument enthält alles, was ein anderer Assistent (z. B. ChatGPT) braucht, um an der Website
 weiterzuarbeiten: Ziel, Regeln, Architektur, Cloudflare-Setup, Deploy-Ablauf, Entscheidungen, bekannte
@@ -160,6 +160,7 @@ bei Vorschau zusätzlich `PREVIEW` plain_text „1“) – einmal sind beim Upda
 
 | Effekt | Gerät | Hinweise |
 |---|---|---|
+| **Intro** | alle | Einmal pro Besuch (`sessionStorage` „eens-intro“): Logo in der Mitte, Venom kreist mit Schweif immer schneller darum (`drawIntro`), nach 2,4 s Übergang auf die Seite, Venom springt (Z = 1) zum ersten Spotify-Button. Tippen/Klicken/Scrollrad/Taste überspringt. CSS-Sicherheitsnetz blendet das Intro auch ohne JS nach 2,8 s aus. Keine Blur-/Glanz-Animationen im Intro (kosteten Performance). |
 | **Venom-Wesen** (WebGL2-Shader, Signed Distance Fields) | Desktop + Handy | Dauerhafte, schwarz glänzende Masse. Startet erst bei der **ersten echten Interaktion** (Scroll/Wheel/Mausbewegung/Touch/Taste). Schnellt beim Scrollen in 3D nach vorn (Variable `Z`), kriecht zum wichtigsten **Spotify-/Teilen-Ziel** im Bild (`guideTargets`), umschlingt es (`.venom-held` leuchtet). Maus nah an Button → Ranken umschlingen den Mauszeiger. Finger halten → greift vom nächsten Button zum Finger. Auf Geräten ohne GPU (SwiftShader/llvmpipe/Software) **aus**; `?venom=force` erzwingt (nur für Tests). |
 | Magnetische Buttons | Desktop | Klasse `.magnetic` |
 | Lichtschein folgt Maus, Hero-Spotlight | Desktop | `.cursor-glow`, `.hero-spot` |
@@ -213,6 +214,9 @@ Download-Trick (Drive-Dateien sind privat): Kopie anlegen → Kopie „Jeder mit
 - **Venom und Lighthouse:** Lighthouse läuft ohne GPU → Venom ist dort aus. Startet Venom beim Laden, fällt die Performance auf ~70. Deshalb Start nur bei echter Interaktion (Chromium sendet beim Laden ein künstliches `pointermove` mit movementX/Y = 0 → wird ignoriert).
 - **KV-Cache:** `cacheTtl` 60 s (HTML) bzw. 300 s (Dateien). Deshalb versionierte Dateinamen für CSS/JS. Medien-Dateinamen sind nicht versioniert (bei Austausch eines Videos neuen Namen wählen, sonst halten Browser die alte Datei ein Jahr).
 - Kein `prefers-reduced-motion` mehr – Wunsch des Auftraggebers.
+- **Venom-Flackern auf Handys:** Zeichenfläche nie leeren, wenn ein Bild übersprungen wird (Leeren erst in `flush()` direkt vor dem Zeichnen).
+- **Venom-Versatz auf Handys:** Canvas-Größe per JS exakt auf `innerWidth`/`innerHeight` setzen, nicht `100vh` (Adressleiste!).
+- **Touch:** Venom reagiert nicht auf normales Scrollen; erst Finger ~0,45 s still halten → Griff. Ziele wechseln mit Hysterese (`stableGuide`).
 
 ---
 
