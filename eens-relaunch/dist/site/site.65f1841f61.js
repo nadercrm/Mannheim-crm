@@ -14,7 +14,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
 
   /* ---------- Intro (einmal pro Besuch): Logo, Venom kreist immer schneller, dann geht's auf die Seite ---------- */
-  var introEl = document.querySelector(".intro"), introActive = false, introStart = performance.now(), INTRO_MS = 2400;
+  var introEl = document.querySelector(".intro"), introActive = false, introStart = performance.now(), INTRO_MS = 2900;
   var introEndHooks = [];
   (function () {
     if (!introEl) return;
@@ -22,7 +22,7 @@
     var seen = false;
     try { seen = sessionStorage.getItem("eens-intro") === "1"; } catch (e) {}
     // schon gesehen, oder Script kam so spät, dass sich das Intro per CSS bereits ausgeblendet hat
-    if (seen || performance.now() > 2500) { introEl.classList.add("intro-gone"); return; }
+    if (seen || performance.now() > 3000) { introEl.classList.add("intro-gone"); return; }
     try { sessionStorage.setItem("eens-intro", "1"); } catch (e) {}
     introActive = true; doc.classList.add("intro-on");
     var endIntro = function () {
@@ -421,7 +421,8 @@
       try { gl = cv.getContext("webgl2", { premultipliedAlpha: true, antialias: false, alpha: true }); } catch (e) {}
     }
     var MAXSEG = 96, seg = new Float32Array(MAXSEG * 4), rad = new Float32Array(MAXSEG * 4), nSeg = 0, grp = 0;
-    var dpr = isTouch ? 0.85 : Math.min(1.35, devicePixelRatio || 1), glProg, uLoc = {};
+    var dprBase = isTouch ? 0.85 : Math.min(1.35, devicePixelRatio || 1);
+    var dpr = introActive ? Math.min(2, devicePixelRatio || 1) : dprBase, glProg, uLoc = {}; // Intro: volle Schärfe
     var hoverTargets = $$(".btn, .pill, .menu-btn, .to-top, .player-tab");
     // Klickziele, zu denen die Masse beim Scrollen zieht (Reihenfolge = Priorität bei Gleichstand)
     // Hauptziele: Spotify und Teilen (Shop ist Nebensache und wird nicht angesteuert)
@@ -751,13 +752,15 @@
     function drawIntro(now, t) {
       var lr = introLogo ? introLogo.getBoundingClientRect() : { left: innerWidth / 2 - 150, top: innerHeight / 2 - 90, width: 300, height: 180 };
       var lcx = lr.left + lr.width / 2, lcy = lr.top + lr.height / 2;
-      var rx = lr.width * 0.66, ry = lr.height * 0.82;
+      var rx = Math.min(lr.width * 0.6, innerWidth * 0.44), ry = Math.min(lr.height * 0.85, innerHeight * 0.3);
       var ti = (now - introStart) / 1000;
-      var grow = Math.min(1, ti / 0.45);
-      var ang = -1.6 + 2.0 * ti + 2.7 * ti * ti;              // Winkel: Beschleunigung
-      var speed = 2.0 + 5.4 * ti;                              // rad/s
+      var grow = Math.max(0, Math.min(1, (ti - 0.55) / 0.5));
+      var tv = Math.max(0, ti - 0.55);
+      var ang = -1.6 + 2.2 * tv + 3.0 * tv * tv;              // Winkel: Beschleunigung
+      var speed = 2.2 + 6.0 * tv;                              // rad/s
       var TK = isTouch ? 1.2 : 1.45, Zi = 0.15 + 0.45 * Math.min(1, ti / (INTRO_MS / 1000));
       var bxp = lcx + Math.cos(ang) * rx, byp = lcy + Math.sin(ang) * ry;
+      if (grow <= 0) { iPx = bxp; iPy = byp; gl.disable(gl.SCISSOR_TEST); gl.clear(gl.COLOR_BUFFER_BIT); return; }
       nSeg = 0; grp = 0; bx0 = by0 = 1e9; bx1 = by1 = -1e9;
       // Kopf
       var hr = (10 + 2 * Math.sin(t * 6)) * TK * grow * (1 + 0.35 * Zi);
@@ -791,6 +794,7 @@
     introEndHooks.push(function () {
       if (!gl) return;
       if (iPx || iPy) { Px = iPx; Py = iPy; }
+      if (dpr !== dprBase) { dpr = dprBase; sizeCanvas(); }
       Z = 1; alive = 1; venomKick();
     });
 

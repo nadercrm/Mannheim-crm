@@ -15,6 +15,7 @@ logo = Image.open(os.path.join(A, "eens-silver-original-20261104.png")).convert(
 logo = logo.crop(logo.getbbox())
 save(logo, "logo-1200.webp", 1200, 82)
 save(logo, "logo-480.webp", 480, 82)
+save(logo, "logo-2000.webp", 2000, 92)  # gestochen scharfes Logo fürs Intro
 
 save(Image.open(os.path.join(out, "_hero-poster.png")).convert("RGB"), "hero-poster.webp", 1280, 72)
 save(Image.open(os.path.join(out, "_hero-poster-mobile.png")).convert("RGB"), "hero-poster-mobile.webp", 512, 72)

@@ -160,7 +160,7 @@ bei Vorschau zusätzlich `PREVIEW` plain_text „1“) – einmal sind beim Upda
 
 | Effekt | Gerät | Hinweise |
 |---|---|---|
-| **Intro** | alle | Einmal pro Besuch (`sessionStorage` „eens-intro“): Logo in der Mitte, Venom kreist mit Schweif immer schneller darum (`drawIntro`), nach 2,4 s Übergang auf die Seite, Venom springt (Z = 1) zum ersten Spotify-Button. Tippen/Klicken/Scrollrad/Taste überspringt. CSS-Sicherheitsnetz blendet das Intro auch ohne JS nach 2,8 s aus. Keine Blur-/Glanz-Animationen im Intro (kosteten Performance). |
+| **Intro** | alle | Einmal pro Besuch (`sessionStorage` „eens-intro“): zwei Scheinwerfer (Urus-Anmutung, nur Licht: Y-Tagfahrlicht, Projektoren, Lichtstreifen – reines SVG/CSS) flackern auf, scharfes Logo `logo-2000.webp` in der Mitte, Venom kreist mit Schweif immer schneller darum (`drawIntro`), nach 2,9 s Übergang auf die Seite, Venom springt (Z = 1) zum ersten Spotify-Button. Tippen/Klicken/Scrollrad/Taste überspringt. CSS-Sicherheitsnetz blendet das Intro auch ohne JS nach 2,8 s aus. Keine Blur-/Glanz-Animationen im Intro (kosteten Performance). Venom rendert im Intro mit voller Pixeldichte (max. 2), danach wieder reduziert. |
 | **Venom-Wesen** (WebGL2-Shader, Signed Distance Fields) | Desktop + Handy | Dauerhafte, schwarz glänzende Masse. Startet erst bei der **ersten echten Interaktion** (Scroll/Wheel/Mausbewegung/Touch/Taste). Schnellt beim Scrollen in 3D nach vorn (Variable `Z`), kriecht zum wichtigsten **Spotify-/Teilen-Ziel** im Bild (`guideTargets`), umschlingt es (`.venom-held` leuchtet). Maus nah an Button → Ranken umschlingen den Mauszeiger. Finger halten → greift vom nächsten Button zum Finger. Auf Geräten ohne GPU (SwiftShader/llvmpipe/Software) **aus**; `?venom=force` erzwingt (nur für Tests). |
 | Magnetische Buttons | Desktop | Klasse `.magnetic` |
 | Lichtschein folgt Maus, Hero-Spotlight | Desktop | `.cursor-glow`, `.hero-spot` |
@@ -242,16 +242,16 @@ Performance 99, Barrierefreiheit 100, CLS 0, LCP ~1,9 s. (Best Practices 93 und 
 
 Unten folgt **jede Datei vollständig** (Stand Commit siehe Kopfzeile jeder Datei).
 
-Commit: `5339e28` · Branch: `claude/website-background-videos-ck3kqp`
+Commit: `79eaa55` · Branch: `claude/website-background-videos-ck3kqp`
 
 Inhalt dieses Abschnitts:
-- `eens-relaunch/src/index.html` (366 Zeilen)
-- `eens-relaunch/src/site.css` (427 Zeilen)
-- `eens-relaunch/src/site.js` (860 Zeilen)
+- `eens-relaunch/src/index.html` (371 Zeilen)
+- `eens-relaunch/src/site.css` (455 Zeilen)
+- `eens-relaunch/src/site.js` (864 Zeilen)
 - `eens-relaunch/worker/worker.js` (112 Zeilen)
 - `eens-relaunch/scripts/build-site.sh` (11 Zeilen)
 - `eens-relaunch/scripts/build-media.sh` (66 Zeilen)
-- `eens-relaunch/scripts/build-images.py` (41 Zeilen)
+- `eens-relaunch/scripts/build-images.py` (42 Zeilen)
 - `eens-relaunch/scripts/build-handoff.py` (46 Zeilen)
 - `eens-relaunch/README.md` (30 Zeilen)
 
@@ -291,7 +291,12 @@ Inhalt dieses Abschnitts:
 </head>
 <body>
 <div class="intro" aria-hidden="true">
-  <div class="intro-logo-wrap"><img class="intro-logo" src="/media/logo-1200.webp" width="1200" height="714" alt="" decoding="async" fetchpriority="high"><span class="logo-shine intro-shine"></span></div>
+  <div class="intro-lights">
+    <div class="hl hl-l"><span class="hl-bloom"></span><span class="hl-streak"></span><svg class="hl-svg" viewBox="0 0 220 90" aria-hidden="true"><defs><filter id="hlg" x="-40%" y="-120%" width="180%" height="340%"><feGaussianBlur stdDeviation="1.6" result="b1"/><feGaussianBlur in="SourceGraphic" stdDeviation="6" result="b2"/><feMerge><feMergeNode in="b2"/><feMergeNode in="b1"/><feMergeNode in="SourceGraphic"/></feMerge></filter><radialGradient id="hlp" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#e8f0ff"/><stop offset=".7" stop-color="#7f9fe0" stop-opacity=".5"/><stop offset="1" stop-color="#3a4f90" stop-opacity="0"/></radialGradient><linearGradient id="hll" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a2233" stop-opacity=".55"/><stop offset="1" stop-color="#05070c" stop-opacity=".15"/></linearGradient></defs><path class="hl-lens" d="M14 34 L64 16 L206 20 L212 50 L170 72 L22 66 Z" fill="url(#hll)"/><g filter="url(#hlg)"><path class="hl-drl" d="M40 58 L118 54 L190 30 M118 54 L194 62"/><circle cx="78" cy="40" r="9" fill="url(#hlp)"/><circle cx="112" cy="38" r="8" fill="url(#hlp)"/></g></svg></div>
+    <div class="hl hl-r"><span class="hl-bloom"></span><span class="hl-streak"></span><svg class="hl-svg" viewBox="0 0 220 90" aria-hidden="true"><defs><filter id="hlg" x="-40%" y="-120%" width="180%" height="340%"><feGaussianBlur stdDeviation="1.6" result="b1"/><feGaussianBlur in="SourceGraphic" stdDeviation="6" result="b2"/><feMerge><feMergeNode in="b2"/><feMergeNode in="b1"/><feMergeNode in="SourceGraphic"/></feMerge></filter><radialGradient id="hlp" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#e8f0ff"/><stop offset=".7" stop-color="#7f9fe0" stop-opacity=".5"/><stop offset="1" stop-color="#3a4f90" stop-opacity="0"/></radialGradient><linearGradient id="hll" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a2233" stop-opacity=".55"/><stop offset="1" stop-color="#05070c" stop-opacity=".15"/></linearGradient></defs><path class="hl-lens" d="M14 34 L64 16 L206 20 L212 50 L170 72 L22 66 Z" fill="url(#hll)"/><g filter="url(#hlg)"><path class="hl-drl" d="M40 58 L118 54 L190 30 M118 54 L194 62"/><circle cx="78" cy="40" r="9" fill="url(#hlp)"/><circle cx="112" cy="38" r="8" fill="url(#hlp)"/></g></svg></div>
+    <span class="hl-ground"></span>
+  </div>
+  <div class="intro-logo-wrap"><img class="intro-logo" src="/media/logo-2000.webp" width="2000" height="1190" alt="" decoding="async" fetchpriority="high"></div>
 </div>
 <a class="skip" href="#main">Zum Inhalt springen</a>
 <div class="aurora" aria-hidden="true"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
@@ -1046,16 +1051,44 @@ button.btn{appearance:none;cursor:pointer;font-family:var(--sans)}
 
 /* ================= Intro: Logo, um das Venom immer schneller kreist ================= */
 .intro{position:fixed;inset:0;z-index:78;display:grid;place-items:center;background:radial-gradient(60% 50% at 50% 50%,#101218 0%,#060708 70%);pointer-events:auto;cursor:pointer;
-  animation:introAuto .8s var(--ease-out) 2.8s forwards} /* Sicherheitsnetz ohne JS: blendet sich selbst aus */
+  animation:introAuto .8s var(--ease-out) 3.3s forwards} /* Sicherheitsnetz ohne JS: blendet sich selbst aus */
 .intro.intro-js{animation:none}
 .intro.intro-out{opacity:0;visibility:hidden;pointer-events:none;transform:scale(1.06);transition:opacity .9s var(--ease-out),transform 1.1s var(--ease-out),visibility 0s linear .9s}
 .intro.intro-gone{display:none}
 @keyframes introAuto{to{opacity:0;visibility:hidden}}
-.intro-logo-wrap{position:relative;width:min(58vw,360px);animation:introLogo 2.4s var(--ease-out) both}
+.intro-logo-wrap{position:relative;z-index:2;width:min(82vw,560px);margin-top:-6vh;animation:introLogo 2.4s var(--ease-out) .55s both}
 .intro-logo{width:100%;height:auto}
 .intro-shine{display:none}
 @keyframes introLogo{0%{opacity:0;transform:scale(.86)}35%{opacity:1}100%{opacity:1;transform:scale(1)}}
 html.intro-on{overflow:hidden}
+
+/* Scheinwerfer im Hintergrund des Intros: nur das Licht, kein Auto */
+.intro-lights{position:absolute;left:50%;top:66%;width:min(94vw,980px);height:0;transform:translateX(-50%);pointer-events:none}
+.hl{position:absolute;top:0;width:24%;transform:translateY(-50%);opacity:0;animation:hlOn 1.25s steps(1,end) .15s forwards}
+.hl-l{left:5%}
+.hl-r{right:5%;transform:translateY(-50%) scaleX(-1)}
+.hl-svg{display:block;width:100%;height:auto;overflow:visible}
+.hl-lens{stroke:rgba(170,190,230,.22);stroke-width:1}
+.hl-drl{fill:none;stroke:#f6f9ff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.hl-bloom{position:absolute;left:50%;top:50%;width:240%;height:520%;transform:translate(-50%,-50%);border-radius:50%;
+  background:radial-gradient(closest-side,rgba(205,222,255,.34),rgba(120,150,230,.12) 45%,rgba(60,80,160,0) 72%)}
+.hl-flare{position:absolute;left:-30%;right:-30%;top:0;height:2px;transform:translateY(-50%);opacity:0;
+  background:linear-gradient(90deg,transparent,rgba(140,175,255,.0) 8%,rgba(150,185,255,.55) 30%,rgba(235,242,255,.9) 50%,rgba(150,185,255,.55) 70%,rgba(140,175,255,0) 92%,transparent);
+  box-shadow:0 0 18px 2px rgba(120,160,255,.35);animation:flareOn 1.6s var(--ease-out) .55s forwards}
+.hl-ground{position:absolute;left:0;right:0;top:10px;height:150px;opacity:0;
+  background:radial-gradient(34% 42% at 17% 45%,rgba(190,210,255,.14),transparent 72%),radial-gradient(34% 42% at 83% 45%,rgba(190,210,255,.14),transparent 72%);
+  -webkit-mask-image:linear-gradient(transparent,#000 35%,#000 60%,transparent);mask-image:linear-gradient(transparent,#000 35%,#000 60%,transparent);
+  animation:flareOn 1.6s var(--ease-out) .6s forwards}
+/* Einschalten: kurzes Flackern, dann volles Licht */
+@keyframes hlOn{0%{opacity:0}10%{opacity:.85}16%{opacity:.08}26%{opacity:1}34%{opacity:.35}46%,100%{opacity:1}}
+@keyframes flareOn{0%{opacity:0}40%{opacity:.9}100%{opacity:.55}}
+@media (max-width:899px){.intro-lights{top:70%}.hl{width:30%}.hl-l{left:2%}.hl-r{right:2%}}
+
+/* Lichtstreifen je Scheinwerfer (anamorph, läuft weich aus) */
+.hl-streak{position:absolute;left:50%;top:46%;width:320%;height:2px;transform:translate(-50%,-50%);opacity:0;
+  background:linear-gradient(90deg,transparent 0%,rgba(130,165,255,.0) 10%,rgba(150,185,255,.45) 38%,rgba(240,246,255,.95) 50%,rgba(150,185,255,.45) 62%,rgba(130,165,255,0) 90%,transparent 100%);
+  box-shadow:0 0 14px 1px rgba(120,160,255,.3);animation:flareOn 1.6s var(--ease-out) .55s forwards}
+.intro-lights .hl{filter:none}
 ````
 
 ### `eens-relaunch/src/site.js`
@@ -1077,7 +1110,7 @@ html.intro-on{overflow:hidden}
   var $ = function (s, r) { return (r || document).querySelector(s); };
 
   /* ---------- Intro (einmal pro Besuch): Logo, Venom kreist immer schneller, dann geht's auf die Seite ---------- */
-  var introEl = document.querySelector(".intro"), introActive = false, introStart = performance.now(), INTRO_MS = 2400;
+  var introEl = document.querySelector(".intro"), introActive = false, introStart = performance.now(), INTRO_MS = 2900;
   var introEndHooks = [];
   (function () {
     if (!introEl) return;
@@ -1085,7 +1118,7 @@ html.intro-on{overflow:hidden}
     var seen = false;
     try { seen = sessionStorage.getItem("eens-intro") === "1"; } catch (e) {}
     // schon gesehen, oder Script kam so spät, dass sich das Intro per CSS bereits ausgeblendet hat
-    if (seen || performance.now() > 2500) { introEl.classList.add("intro-gone"); return; }
+    if (seen || performance.now() > 3000) { introEl.classList.add("intro-gone"); return; }
     try { sessionStorage.setItem("eens-intro", "1"); } catch (e) {}
     introActive = true; doc.classList.add("intro-on");
     var endIntro = function () {
@@ -1484,7 +1517,8 @@ html.intro-on{overflow:hidden}
       try { gl = cv.getContext("webgl2", { premultipliedAlpha: true, antialias: false, alpha: true }); } catch (e) {}
     }
     var MAXSEG = 96, seg = new Float32Array(MAXSEG * 4), rad = new Float32Array(MAXSEG * 4), nSeg = 0, grp = 0;
-    var dpr = isTouch ? 0.85 : Math.min(1.35, devicePixelRatio || 1), glProg, uLoc = {};
+    var dprBase = isTouch ? 0.85 : Math.min(1.35, devicePixelRatio || 1);
+    var dpr = introActive ? Math.min(2, devicePixelRatio || 1) : dprBase, glProg, uLoc = {}; // Intro: volle Schärfe
     var hoverTargets = $$(".btn, .pill, .menu-btn, .to-top, .player-tab");
     // Klickziele, zu denen die Masse beim Scrollen zieht (Reihenfolge = Priorität bei Gleichstand)
     // Hauptziele: Spotify und Teilen (Shop ist Nebensache und wird nicht angesteuert)
@@ -1814,13 +1848,15 @@ html.intro-on{overflow:hidden}
     function drawIntro(now, t) {
       var lr = introLogo ? introLogo.getBoundingClientRect() : { left: innerWidth / 2 - 150, top: innerHeight / 2 - 90, width: 300, height: 180 };
       var lcx = lr.left + lr.width / 2, lcy = lr.top + lr.height / 2;
-      var rx = lr.width * 0.66, ry = lr.height * 0.82;
+      var rx = Math.min(lr.width * 0.6, innerWidth * 0.44), ry = Math.min(lr.height * 0.85, innerHeight * 0.3);
       var ti = (now - introStart) / 1000;
-      var grow = Math.min(1, ti / 0.45);
-      var ang = -1.6 + 2.0 * ti + 2.7 * ti * ti;              // Winkel: Beschleunigung
-      var speed = 2.0 + 5.4 * ti;                              // rad/s
+      var grow = Math.max(0, Math.min(1, (ti - 0.55) / 0.5));
+      var tv = Math.max(0, ti - 0.55);
+      var ang = -1.6 + 2.2 * tv + 3.0 * tv * tv;              // Winkel: Beschleunigung
+      var speed = 2.2 + 6.0 * tv;                              // rad/s
       var TK = isTouch ? 1.2 : 1.45, Zi = 0.15 + 0.45 * Math.min(1, ti / (INTRO_MS / 1000));
       var bxp = lcx + Math.cos(ang) * rx, byp = lcy + Math.sin(ang) * ry;
+      if (grow <= 0) { iPx = bxp; iPy = byp; gl.disable(gl.SCISSOR_TEST); gl.clear(gl.COLOR_BUFFER_BIT); return; }
       nSeg = 0; grp = 0; bx0 = by0 = 1e9; bx1 = by1 = -1e9;
       // Kopf
       var hr = (10 + 2 * Math.sin(t * 6)) * TK * grow * (1 + 0.35 * Zi);
@@ -1854,6 +1890,7 @@ html.intro-on{overflow:hidden}
     introEndHooks.push(function () {
       if (!gl) return;
       if (iPx || iPy) { Px = iPx; Py = iPy; }
+      if (dpr !== dprBase) { dpr = dprBase; sizeCanvas(); }
       Z = 1; alive = 1; venomKick();
     });
 
@@ -2147,6 +2184,7 @@ logo = Image.open(os.path.join(A, "eens-silver-original-20261104.png")).convert(
 logo = logo.crop(logo.getbbox())
 save(logo, "logo-1200.webp", 1200, 82)
 save(logo, "logo-480.webp", 480, 82)
+save(logo, "logo-2000.webp", 2000, 92)  # gestochen scharfes Logo fürs Intro
 
 save(Image.open(os.path.join(out, "_hero-poster.png")).convert("RGB"), "hero-poster.webp", 1280, 72)
 save(Image.open(os.path.join(out, "_hero-poster-mobile.png")).convert("RGB"), "hero-poster-mobile.webp", 512, 72)
