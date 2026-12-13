@@ -26,7 +26,7 @@
 <link rel="preload" href="/fonts/jost-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" as="image" href="/media/hero-poster-mobile.webp" media="(max-width: 899px)" fetchpriority="high">
 <link rel="preload" as="image" href="/media/hero-poster.webp" media="(min-width: 900px)" fetchpriority="high">
-<link rel="stylesheet" href="/assets/site.511f4b4936.css">
+<link rel="stylesheet" href="/assets/site.b9d2c35733.css">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://eensmusic.com/#organization","name":"EENS ONE","url":"https://eensmusic.com/","email":"contact@eensmusic.com","sameAs":["https://www.instagram.com/eens_official/","https://www.tiktok.com/@eens.official"],"description":"Unabhängiges Musiklabel für Deutschrap, Hip-Hop und R&B."},{"@type":"WebSite","@id":"https://eensmusic.com/#website","url":"https://eensmusic.com/","name":"EENS ONE","inLanguage":"de","publisher":{"@id":"https://eensmusic.com/#organization"}},{"@type":"MusicGroup","@id":"https://eensmusic.com/#eens","name":"EENS","genre":["Deutschrap","Hip-Hop","R&B"],"description":"EENS ist ein KI-generiertes, maskiertes Rap-Duo von EENS ONE.","sameAs":["https://open.spotify.com/artist/3g49F3UXe5yHol0EzOYQRy","https://music.apple.com/de/artist/eens/1832702690","https://music.youtube.com/@eens_official","https://www.instagram.com/eens_official/","https://www.tiktok.com/@eens.official"]},{"@type":"MusicGroup","@id":"https://eensmusic.com/#nado","name":"Nado","genre":["Deutschrap","Hip-Hop"],"description":"Nado ist ein KI-generierter, fiktiver Rapper von EENS ONE.","sameAs":["https://open.spotify.com/artist/6rwqTrNLO4Mo8DHc6JGeNd"]}]}</script>
 </head>
 <body>
@@ -101,7 +101,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-spotify"/></svg>
         Auf Spotify hören
       </a>
-      <a class="btn btn-ghost magnetic" href="https://shop.eensmusic.com/?utm_source=eensmusic.com&amp;utm_medium=website" target="_blank" rel="noopener">Zum Shop <span aria-hidden="true">↗</span></a>
+      <button class="btn btn-ghost magnetic" type="button" data-share><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Seite teilen</button>
     </div>
   </div>
 
@@ -161,6 +161,9 @@
       <p class="index">02 / Videos</p>
       <h2 id="reel-title">Aus den<br><em class="chrome">Videos.</em></h2>
       <p class="lead">Ausschnitte aus den Musikvideos. Alle Personen in den Videos sind KI-generiert.</p>
+      <div class="link-row reel-cta">
+        <a class="btn btn-silver magnetic" href="https://open.spotify.com/artist/3g49F3UXe5yHol0EzOYQRy" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-spotify"/></svg>Songs auf Spotify</a>
+      </div>
     </div>
     <div class="reel-track" id="reel-track">
       <figure class="clip g-ice" data-tilt data-cursor="Video">
@@ -308,6 +311,10 @@
     <h2 id="about-title">Über<br><em class="chrome">EENS ONE.</em></h2>
   </div>
   <p class="reveal"><strong>EENS ONE</strong> ist ein unabhängiges Label für Deutschrap, Hip-Hop und R&amp;B. Unter dem Label erscheinen die KI-generierten Acts EENS, Nado und Lara. Musik, Stimmen und Videos entstehen mit generativer KI, Konzepte, Texte und kreative Leitung kommen von Menschen. Die Songs gibt es auf Spotify, Merch im offiziellen Shop.</p>
+  <div class="link-row reveal">
+    <a class="btn btn-silver magnetic" href="https://open.spotify.com/artist/3g49F3UXe5yHol0EzOYQRy" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-spotify"/></svg>EENS auf Spotify</a>
+    <button class="btn btn-ghost magnetic" type="button" data-share><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Seite teilen</button>
+  </div>
 </section>
 
 </main>
@@ -334,7 +341,7 @@
   <a class="dock-btn dock-spotify" href="https://open.spotify.com/artist/3g49F3UXe5yHol0EzOYQRy" target="_blank" rel="noopener">
     <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-spotify"/></svg>Spotify
   </a>
-  <a class="dock-btn dock-shop" href="https://shop.eensmusic.com/?utm_source=eensmusic.com&amp;utm_medium=website" target="_blank" rel="noopener">Shop <span aria-hidden="true">↗</span></a>
+  <button class="dock-btn dock-share" type="button" data-share><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Teilen</button>
 </nav>
 
 <div class="toast" role="status" aria-live="polite"></div>
@@ -351,6 +358,6 @@
   <symbol id="i-spotify" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="currentColor"/><g fill="none" stroke="var(--cut, #08090a)" stroke-width="1.7" stroke-linecap="round"><path d="M6 9.2c4-1.3 8-1 12 1M7 12.3c3.4-1 6.7-.7 10 1M8 15.3c2.7-.7 5.3-.4 8 .7"/></g></symbol>
 </svg>
 
-<script src="/assets/site.511f4b4936.js" defer></script>
+<script src="/assets/site.b9d2c35733.js" defer></script>
 </body>
 </html>

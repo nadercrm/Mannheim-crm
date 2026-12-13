@@ -401,7 +401,8 @@
     var dpr = isTouch ? 0.85 : Math.min(1.35, devicePixelRatio || 1), glProg, uLoc = {};
     var hoverTargets = $$(".btn, .pill, .menu-btn, .to-top, .player-tab");
     // Klickziele, zu denen die Masse beim Scrollen zieht (Reihenfolge = Priorität bei Gleichstand)
-    var guideTargets = $$(".hero-ctas .btn, #player-direct, .link-row .btn-silver, .btn-lg, .shop-copy .btn, .link-row .btn-ghost");
+    // Hauptziele: Spotify und Teilen (Shop ist Nebensache und wird nicht angesteuert)
+    var guideTargets = $$('.hero-ctas .btn, #player-direct, .reel-cta .btn, .link-row a[href*="open.spotify.com"], .link-row [data-share], .about .link-row .btn');
     var fallbackTarget = isTouch ? $(".dock-spotify") : $(".topbar .pill");
     var distToRect = function (r, x, y) {
       var dx = Math.max(r.left - x, 0, x - r.right), dy = Math.max(r.top - y, 0, y - r.bottom);
