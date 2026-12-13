@@ -348,11 +348,15 @@
     toTop.addEventListener("click", function () { smoothTo(0); });
   }
 
-  /* ---------- Eigener Cursor + Venom-Ranken (nur Maus am Desktop) ---------- */
-  if (fxMouse) {
-    doc.classList.add("fx-cursor");
+  /* ---------- Eigener Cursor (Maus) + Venom (Maus und Touch) ---------- */
+  var touchVenom = !fxMouse && !saveData && ("ontouchstart" in window || navigator.maxTouchPoints > 0);
+  if (fxMouse || touchVenom) {
+    var isTouch = !fxMouse;
     var cur = $(".cur"), dot = $(".cur-dot"), ring = $(".cur-ring"), lab = $(".cur-label");
     var mx = -100, my = -100, rx = -100, ry = -100, cRaf = 0;
+    if (isTouch) doc.classList.add("fx-venom");
+    if (fxMouse) {
+    doc.classList.add("fx-cursor");
     var loopCur = function () {
       rx += (mx - rx) * 0.18; ry += (my - ry) * 0.18;
       dot.style.transform = "translate3d(" + mx + "px," + my + "px,0)";
@@ -374,6 +378,7 @@
       cur.classList.toggle("hover", !!t && !l);
       if (l) lab.textContent = l;
     });
+    }
 
     // Venom: flüssige, schwarz glänzende Symbionten-Masse (WebGL2-Shader, Signed Distance Fields).
     // Ranken wachsen aus dem Button, verschmelzen weich und umhüllen den Cursor.
@@ -382,7 +387,22 @@
     var venomTargets = $$(".btn, .pill, .menu-btn, .to-top, .player-tab");
     var venomTarget = null, vStrength = 0, vRaf = 0, vT = 0, vLast = 0, R = 170;
     var MAXSEG = 96, seg = new Float32Array(MAXSEG * 4), rad = new Float32Array(MAXSEG * 4), nSeg = 0, grp = 0;
-    var dpr = Math.min(1.5, devicePixelRatio || 1), prog, uLoc = {};
+    var dpr = isTouch ? 1 : Math.min(1.5, devicePixelRatio || 1), glProg, uLoc = {};
+    // Touch: die Masse spannt sich vom Finger zum nächsten Klickziel (Spotify / Shop)
+    var touchTargets = $$(".dock-btn, .hero-ctas .btn, .btn-lg, #player-load, .player-gate .btn, .link-row .btn");
+    function venomPick() {
+      if (!gl || menuOpen) return;
+      var best = null, bd = Infinity;
+      for (var i = 0; i < touchTargets.length; i++) {
+        var el = touchTargets[i];
+        if (!el.offsetParent) continue;
+        var r = el.getBoundingClientRect();
+        if (r.width === 0 || r.bottom < 0 || r.top > innerHeight) continue;
+        var d = distToRect(r, mx, my);
+        if (d < bd) { bd = d; best = el; }
+      }
+      venomTarget = best; venomKick();
+    }
     var distToRect = function (r, x, y) {
       var dx = Math.max(r.left - x, 0, x - r.right), dy = Math.max(r.top - y, 0, y - r.bottom);
       return Math.sqrt(dx * dx + dy * dy);
@@ -442,15 +462,15 @@
         "}"].join("\n");
       var mk = function (type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { throw new Error(gl.getShaderInfoLog(s)); } return s; };
       try {
-        prog = gl.createProgram();
-        gl.attachShader(prog, mk(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, mk(gl.FRAGMENT_SHADER, FS));
-        gl.linkProgram(prog);
-        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-        gl.useProgram(prog);
+        glProg = gl.createProgram();
+        gl.attachShader(glProg, mk(gl.VERTEX_SHADER, VS)); gl.attachShader(glProg, mk(gl.FRAGMENT_SHADER, FS));
+        gl.linkProgram(glProg);
+        if (!gl.getProgramParameter(glProg, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(glProg));
+        gl.useProgram(glProg);
         var buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-        var loc = gl.getAttribLocation(prog, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-        ["uRes", "uDpr", "uTime", "uN", "uSeg", "uRad"].forEach(function (n) { uLoc[n] = gl.getUniformLocation(prog, n); });
+        var loc = gl.getAttribLocation(glProg, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+        ["uRes", "uDpr", "uTime", "uN", "uSeg", "uRad"].forEach(function (n) { uLoc[n] = gl.getUniformLocation(glProg, n); });
         gl.clearColor(0, 0, 0, 0);
       } catch (e) { gl = null; }
     }
@@ -474,7 +494,7 @@
       vStrength += (goal - vStrength) * Math.min(1, dt * (goal ? 3.2 : 5));
       if (venomTarget) lastRect = venomTarget.getBoundingClientRect();
       gl.disable(gl.SCISSOR_TEST); gl.clear(gl.COLOR_BUFFER_BIT);
-      cur.classList.toggle("venom-on", vStrength > 0.15);
+      if (!isTouch) cur.classList.toggle("venom-on", vStrength > 0.15);
       if ((vStrength < 0.01 && !venomTarget) || !lastRect) { vRaf = 0; return; }
       // Cursor-Position weich nachziehen (Masse hat Trägheit)
       ex += (mx - ex) * Math.min(1, dt * 14); ey += (my - ey) * Math.min(1, dt * 14);
@@ -487,19 +507,20 @@
       var vx = ex - ax, vy = ey - ay, len = Math.sqrt(vx * vx + vy * vy) || 1, nx = -vy / len, ny = vx / len;
       nSeg = 0; grp = 0;
       // Tropfen am Button
-      addSeg(ax - nx * 16 * s, ay - ny * 16 * s, ax + nx * 16 * s, ay + ny * 16 * s, 5.5 * s + 1, 5.5 * s + 1);
+      var TK = isTouch ? 1.7 : 1; // Touch: kräftigere Masse für kleine Displays
+      addSeg(ax - nx * 16 * s, ay - ny * 16 * s, ax + nx * 16 * s, ay + ny * 16 * s, 5.5 * TK * s + 1, 5.5 * TK * s + 1);
       grp++;
       // Hülle um den Cursor: rotierender, pulsierender Ring aus Masse
-      var ringR = 15 + 2.5 * Math.sin(t * 3.2), arc = 5.6 * s, steps = 12, a0 = t * 1.6;
+      var ringR = (isTouch ? 26 : 15) + 2.5 * Math.sin(t * 3.2), arc = 5.6 * s, steps = isTouch ? 10 : 12, a0 = t * 1.6;
       var prevx = ex + Math.cos(a0) * ringR, prevy = ey + Math.sin(a0) * ringR;
       for (var k = 1; k <= steps; k++) {
         var aa = a0 + arc * k / steps, rr = ringR + 1.8 * Math.sin(t * 5 + k);
         var px = ex + Math.cos(aa) * rr, py = ey + Math.sin(aa) * rr;
-        var th = (1.4 + 1.3 * Math.sin(k / steps * 3.14)) * s + 0.4;
+        var th = (1.4 + 1.3 * Math.sin(k / steps * 3.14)) * TK * s + 0.4;
         addSeg(prevx, prevy, px, py, th, th); prevx = px; prevy = py;
       }
       // Ranken
-      var NT = 6, ns = 9;
+      var NT = isTouch ? 5 : 6, ns = isTouch ? 8 : 9;
       for (var i = 0; i < NT; i++) {
         var ph = i * 6.2832 / NT;
         var spread = (i - (NT - 1) / 2) * 9;
@@ -520,14 +541,14 @@
           // lebendige Welle quer zur Ranke, an den Enden gedämpft
           var wv = Math.sin(tt * 9.4 - t * 3.2 + ph) * 5.5 * s * Math.sin(Math.min(1, tt) * 3.1416);
           pt = [pt[0] + nx * wv, pt[1] + ny * wv];
-          var ra = Math.pow(1 - (k - 1) / ns, 1.5) * 5.6 * s + 0.8, rb = Math.pow(1 - k / ns, 1.5) * 5.6 * s + 0.8;
+          var ra = Math.pow(1 - (k - 1) / ns, 1.5) * 5.6 * TK * s + 0.8 * TK, rb = Math.pow(1 - k / ns, 1.5) * 5.6 * TK * s + 0.8 * TK;
           addSeg(q[0], q[1], pt[0], pt[1], ra, rb); q = pt;
         }
         grp++;
         // Tropfen, der die Ranke entlang fließt
         var ft = ((t * 0.55 + i / NT) % 1) * reach;
         var fp = bez(p0, p1, p2, end, ft);
-        var fr = Math.pow(1 - ft, 1.5) * 5.6 * s + 0.8;
+        var fr = Math.pow(1 - ft, 1.5) * 5.6 * TK * s + 0.8 * TK;
         addSeg(fp[0], fp[1], fp[0], fp[1], fr + 1.3, fr + 1.3);
       }
       // Zeichenbereich begrenzen (Scissor) – nur rund um Button und Cursor rechnen
@@ -539,7 +560,30 @@
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       vRaf = requestAnimationFrame(venomDraw);
     }
-    addEventListener("scroll", function () { if (venomTarget) { venomMove(); } }, { passive: true });
+    if (!isTouch) addEventListener("scroll", function () { if (venomTarget) { venomMove(); } }, { passive: true });
+    if (isTouch && gl) {
+      // Antippen/Festhalten: Masse erscheint am Finger und greift zum nächsten Button.
+      // Wischen (Scrollen): sofort zurückziehen, damit nichts ruckelt.
+      var tStart = null, holdTimer = 0;
+      var retract = function () { tStart = null; clearTimeout(holdTimer); venomTarget = null; venomKick(); };
+      addEventListener("touchstart", function (e) {
+        if (menuOpen || e.touches.length > 1) return;
+        var tc = e.touches[0]; mx = tc.clientX; my = tc.clientY; tStart = [mx, my];
+        clearTimeout(holdTimer); venomPick();
+      }, { passive: true });
+      addEventListener("touchmove", function (e) {
+        if (!tStart) return;
+        var tc = e.touches[0]; mx = tc.clientX; my = tc.clientY;
+        if (Math.abs(mx - tStart[0]) + Math.abs(my - tStart[1]) > 14) retract();
+      }, { passive: true });
+      addEventListener("touchend", function () {
+        if (!tStart) return;
+        tStart = null; clearTimeout(holdTimer);
+        holdTimer = setTimeout(function () { venomTarget = null; venomKick(); }, 900);
+      }, { passive: true });
+      addEventListener("touchcancel", retract, { passive: true });
+      addEventListener("scroll", function () { if (venomTarget && !tStart) retract(); }, { passive: true });
+    }
   }
 
 })();

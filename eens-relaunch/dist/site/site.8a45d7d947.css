@@ -378,7 +378,7 @@ html.menu-open{overflow:hidden}
 /* Eigener Cursor + Venom (nur Maus) */
 .cur,.venom{display:none}
 .fx-cursor .cur{display:block}
-.fx-cursor .venom{display:block;position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:79}
+.fx-cursor .venom,.fx-venom .venom{display:block;position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:79}
 .fx-cursor,.fx-cursor a,.fx-cursor button,.fx-cursor summary,.fx-cursor [data-tilt]{cursor:none}
 .fx-cursor iframe{cursor:auto}
 .cur{position:fixed;left:0;top:0;z-index:80;pointer-events:none}
