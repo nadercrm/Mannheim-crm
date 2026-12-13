@@ -31,6 +31,8 @@
 <div class="aurora" aria-hidden="true"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
 <div class="cursor-glow" aria-hidden="true"></div>
 <div class="progress" aria-hidden="true"></div>
+<canvas class="venom" aria-hidden="true"></canvas>
+<div class="cur" aria-hidden="true"><i class="cur-dot"></i><i class="cur-ring"><span class="cur-label"></span></i></div>
 
 <header class="topbar" id="topbar">
   <a class="topbar-logo" href="#top" aria-label="EENS ONE – zum Seitenanfang">
@@ -38,14 +40,38 @@
   </a>
   <nav class="topnav" aria-label="Hauptnavigation">
     <a href="#musik">Musik</a>
-    <a href="#visuals">Visuals</a>
+    <a href="#visuals">Videos</a>
     <a href="#artists">Artists</a>
     <a href="#shop">Shop</a>
   </nav>
   <a class="pill magnetic" href="https://open.spotify.com/artist/3g49F3UXe5yHol0EzOYQRy" target="_blank" rel="noopener">
     <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-spotify"/></svg><span>Spotify</span>
   </a>
+  <button class="menu-btn magnetic" type="button" aria-expanded="false" aria-controls="mega" aria-label="Menü öffnen"><span class="menu-txt">Menü</span><i aria-hidden="true"></i></button>
 </header>
+
+<div class="mega" id="mega" hidden>
+  <div class="mega-inner">
+    <nav class="mega-nav" aria-label="Menü">
+      <a href="#musik" data-img="0"><small>01</small><span>Musik</span><em>Jetzt reinhören</em></a>
+      <a href="#visuals" data-img="1"><small>02</small><span>Videos</span><em>Ausschnitte aus den Musikvideos</em></a>
+      <a href="#artists" data-img="2"><small>03</small><span>Artists</span><em>EENS, Nado &amp; Lara</em></a>
+      <a href="#shop" data-img="3"><small>04</small><span>Shop</span><em>Hoodies, Caps &amp; Bandanas</em></a>
+    </nav>
+    <div class="mega-media" aria-hidden="true">
+      <img data-src="/media/cover-ein-platz-bleibt-frei.webp" width="900" height="900" alt="" decoding="async" class="on">
+      <img data-src="/media/reel-club.webp" width="480" height="720" alt="" decoding="async">
+      <img data-src="/media/artist-eens.webp" width="720" height="900" alt="" decoding="async">
+      <img data-src="/media/reel-hoodie.webp" width="480" height="720" alt="" decoding="async">
+    </div>
+    <div class="mega-foot">
+      <a href="https://open.spotify.com/artist/3g49F3UXe5yHol0EzOYQRy" target="_blank" rel="noopener">Spotify ↗</a>
+      <a href="__SHOP__" target="_blank" rel="noopener">Shop ↗</a>
+      <a href="https://www.instagram.com/eens_official/" target="_blank" rel="noopener">Instagram ↗</a>
+      <a href="https://www.tiktok.com/@eens.official" target="_blank" rel="noopener">TikTok ↗</a>
+    </div>
+  </div>
+</div>
 
 <main id="main">
 
@@ -97,7 +123,7 @@
     <div class="cover-stage reveal">
       <img class="cover-aura" src="/media/cover-ein-platz-bleibt-frei.webp" width="900" height="900" alt="" loading="lazy" decoding="async">
       <div class="vinyl" aria-hidden="true"></div>
-      <a class="cover" href="https://open.spotify.com/artist/3g49F3UXe5yHol0EzOYQRy" target="_blank" rel="noopener" data-tilt>
+      <a class="cover" href="https://open.spotify.com/artist/3g49F3UXe5yHol0EzOYQRy" target="_blank" rel="noopener" data-tilt data-cursor="Hören">
         <img src="/media/cover-ein-platz-bleibt-frei.webp" width="900" height="900" loading="lazy" decoding="async" alt="Cover: Ein Platz bleibt frei – EENS">
         <span class="holo" aria-hidden="true"></span>
         <span class="cover-label"><small>EENS · Aus dem Katalog</small><span>Ein Platz bleibt frei <b aria-hidden="true">↗</b></span></span>
@@ -133,37 +159,37 @@
       <p class="lead">Ausschnitte aus den Musikvideos. Alle Personen in den Videos sind KI-generiert.</p>
     </div>
     <div class="reel-track" id="reel-track">
-      <figure class="clip g-ice" data-tilt>
+      <figure class="clip g-ice" data-tilt data-cursor="Video">
         <img src="/media/reel-familia.webp" width="480" height="720" loading="lazy" decoding="async" alt="EENS-Flagge über der Yacht, Crew im Gegenlicht">
         <div data-video-slot data-lazy data-webm="/media/reel-familia.webm" data-mp4="/media/reel-familia.mp4"></div>
         <figcaption><small>EENS</small>La Familia</figcaption>
       </figure>
-      <figure class="clip g-crimson" data-tilt>
+      <figure class="clip g-crimson" data-tilt data-cursor="Video">
         <img src="/media/reel-club.webp" width="480" height="720" loading="lazy" decoding="async" alt="Nado am Mikrofon im Club, rotes und gelbes Licht">
         <div data-video-slot data-lazy data-webm="/media/reel-club.webm" data-mp4="/media/reel-club.mp4"></div>
         <figcaption><small>Nado</small>All In</figcaption>
       </figure>
-      <figure class="clip g-violet" data-tilt>
+      <figure class="clip g-violet" data-tilt data-cursor="Video">
         <img src="/media/reel-lara.webp" width="480" height="720" loading="lazy" decoding="async" alt="Lara vor der Skyline bei Nacht und am Flügel unter Kronleuchtern">
         <div data-video-slot data-lazy data-webm="/media/reel-lara.webm" data-mp4="/media/reel-lara.mp4"></div>
         <figcaption><small>Lara</small>Immer Leiser</figcaption>
       </figure>
-      <figure class="clip g-ice" data-tilt>
+      <figure class="clip g-ice" data-tilt data-cursor="Video">
         <img src="/media/reel-trade.webp" width="480" height="720" loading="lazy" decoding="async" alt="Regen auf schwarzem Lack, dann Nado bei Nacht">
         <div data-video-slot data-lazy data-webm="/media/reel-trade.webm" data-mp4="/media/reel-trade.mp4"></div>
         <figcaption><small>EENS &amp; Nado</small>Trade It All</figcaption>
       </figure>
-      <figure class="clip g-crimson" data-tilt>
+      <figure class="clip g-crimson" data-tilt data-cursor="Video">
         <img src="/media/reel-skyline.webp" width="480" height="720" loading="lazy" decoding="async" alt="Nado vor der Skyline bei Nacht">
         <div data-video-slot data-lazy data-webm="/media/reel-skyline.webm" data-mp4="/media/reel-skyline.mp4"></div>
         <figcaption>EENS ONE</figcaption>
       </figure>
-      <figure class="clip g-violet" data-tilt>
+      <figure class="clip g-violet" data-tilt data-cursor="Video">
         <img src="/media/reel-villa.webp" width="480" height="720" loading="lazy" decoding="async" alt="Nado mit maskierter Begleitung vor einer Villa bei Nacht">
         <div data-video-slot data-lazy data-webm="/media/reel-villa.webm" data-mp4="/media/reel-villa.mp4"></div>
         <figcaption>EENS ONE</figcaption>
       </figure>
-      <figure class="clip g-ice" data-tilt>
+      <figure class="clip g-ice" data-tilt data-cursor="Video">
         <img src="/media/reel-mask.webp" width="480" height="720" loading="lazy" decoding="async" alt="Maskiertes Gesicht in Zeitlupe">
         <div data-video-slot data-lazy data-webm="/media/reel-mask.webm" data-mp4="/media/reel-mask.mp4"></div>
         <figcaption>EENS ONE</figcaption>
@@ -182,7 +208,7 @@
     <h2 id="artists-title" data-split>Die<br><em class="chrome">Artists.</em></h2>
   </div>
   <div class="artists">
-    <a class="artist g-ice reveal" href="https://open.spotify.com/artist/3g49F3UXe5yHol0EzOYQRy" target="_blank" rel="noopener" data-tilt>
+    <a class="artist g-ice reveal" href="https://open.spotify.com/artist/3g49F3UXe5yHol0EzOYQRy" target="_blank" rel="noopener" data-tilt data-cursor="Hören">
       <div class="artist-img">
         <img src="/media/artist-eens.webp" width="720" height="900" loading="lazy" decoding="async" alt="EENS: KI-generiertes, maskiertes Duo">
         <div data-video-slot data-lazy data-hover data-webm="/media/reel-familia.webm" data-mp4="/media/reel-familia.mp4"></div>
@@ -193,7 +219,7 @@
       <p>Ein Mann, eine Frau, beide maskiert und beide KI-generiert. Rap mit Melodie, das Hauptprojekt von EENS ONE.</p>
       <span class="artist-cta">EENS hören <b aria-hidden="true">↗</b></span>
     </a>
-    <a class="artist g-crimson reveal" href="https://open.spotify.com/artist/6rwqTrNLO4Mo8DHc6JGeNd" target="_blank" rel="noopener" data-tilt>
+    <a class="artist g-crimson reveal" href="https://open.spotify.com/artist/6rwqTrNLO4Mo8DHc6JGeNd" target="_blank" rel="noopener" data-tilt data-cursor="Hören">
       <div class="artist-img">
         <img src="/media/artist-nado.webp" width="720" height="1279" loading="lazy" decoding="async" alt="Nado: KI-generierter Rapper">
         <div data-video-slot data-lazy data-hover data-webm="/media/reel-club.webm" data-mp4="/media/reel-club.mp4"></div>
@@ -204,7 +230,7 @@
       <p>KI-generierter Rapper. Direkt, trocken und mit Druck.</p>
       <span class="artist-cta">Nado hören <b aria-hidden="true">↗</b></span>
     </a>
-    <a class="artist g-violet reveal" href="https://open.spotify.com/artist/3g49F3UXe5yHol0EzOYQRy" target="_blank" rel="noopener" data-tilt>
+    <a class="artist g-violet reveal" href="https://open.spotify.com/artist/3g49F3UXe5yHol0EzOYQRy" target="_blank" rel="noopener" data-tilt data-cursor="Hören">
       <div class="artist-img">
         <img src="/media/artist-lara.webp" width="720" height="900" loading="lazy" decoding="async" alt="Lara: KI-generierte Sängerin">
         <div data-video-slot data-lazy data-hover data-webm="/media/reel-lara.webm" data-mp4="/media/reel-lara.mp4"></div>
@@ -295,6 +321,8 @@
   <p class="disclosure"><strong>KI-Hinweis:</strong> EENS, Nado und Lara sind KI-generierte, fiktive Figuren. Musik, Stimmen, Bilder und Videos entstehen mit generativer KI. Konzepte, Texte und kreative Leitung liegen bei Menschen.</p>
   <p class="copy">© EENS ONE</p>
 </footer>
+
+<button class="to-top magnetic" type="button" aria-label="Nach oben"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 
 <nav class="dock" aria-label="Schnellzugriff">
   <a class="dock-btn dock-spotify" href="https://open.spotify.com/artist/3g49F3UXe5yHol0EzOYQRy" target="_blank" rel="noopener">

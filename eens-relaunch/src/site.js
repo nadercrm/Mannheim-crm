@@ -262,4 +262,207 @@
   $$("[data-close-dialog]").forEach(function (b) { b.addEventListener("click", function () { b.closest("dialog").close(); }); });
   $$("dialog").forEach(function (d) { d.addEventListener("click", function (e) { if (e.target === d) d.close(); }); });
   if (location.hash === "#transparenz") { var td = $("#transparenz"); if (td && td.showModal) td.showModal(); }
+
+  /* ================= Effekte v3 ================= */
+  var fxMouse = finePointer && desktop;
+
+  /* ---------- Butterweiches Scrollen (nur Maus/Trackpad am Desktop) ---------- */
+  var smooth = { on: false, y: scrollY, t: scrollY, raf: 0 };
+  var menuOpen = false;
+  function maxScroll() { return document.documentElement.scrollHeight - innerHeight; }
+  function smoothStep() {
+    smooth.y += (smooth.t - smooth.y) * 0.11;
+    if (Math.abs(smooth.t - smooth.y) < 0.5) { smooth.y = smooth.t; scrollTo(0, smooth.y); smooth.on = false; smooth.raf = 0; return; }
+    scrollTo(0, smooth.y);
+    smooth.raf = requestAnimationFrame(smoothStep);
+  }
+  function smoothTo(y) {
+    y = Math.max(0, Math.min(maxScroll(), y));
+    if (!fxMouse) { scrollTo({ top: y, behavior: "smooth" }); return; }
+    if (!smooth.on) { smooth.y = scrollY; smooth.on = true; }
+    smooth.t = y;
+    if (!smooth.raf) smooth.raf = requestAnimationFrame(smoothStep);
+  }
+  if (fxMouse) {
+    addEventListener("wheel", function (e) {
+      if (e.ctrlKey || menuOpen || e.defaultPrevented) return;
+      if (document.querySelector("dialog[open]")) return;
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      var d = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? innerHeight : 1);
+      if (!smooth.on) { smooth.y = scrollY; smooth.t = scrollY; smooth.on = true; }
+      smooth.t = Math.max(0, Math.min(maxScroll(), smooth.t + d));
+      if (!smooth.raf) smooth.raf = requestAnimationFrame(smoothStep);
+    }, { passive: false });
+    // Tastatur, Scrollbalken usw. bleiben nativ: Zielwert nachziehen
+    addEventListener("scroll", function () { if (!smooth.on) { smooth.y = smooth.t = scrollY; } }, { passive: true });
+  }
+  // Anker-Links weich ansteuern
+  $$('a[href^="#"]').forEach(function (a) {
+    if (a.hasAttribute("data-open-dialog")) return;
+    a.addEventListener("click", function (e) {
+      var id = a.getAttribute("href").slice(1);
+      var el = id ? document.getElementById(id) : null;
+      if (!el && id !== "top") return;
+      e.preventDefault();
+      if (menuOpen) closeMenu(true);
+      var y = id === "top" ? 0 : el.getBoundingClientRect().top + scrollY - 60;
+      smoothTo(y);
+      if (history.replaceState) history.replaceState(null, "", "#" + id);
+    });
+  });
+
+  /* ---------- Mega-Menü ---------- */
+  var mBtn = $(".menu-btn"), mega = $("#mega"), mImgs = $$(".mega-media img");
+  function openMenu() {
+    menuOpen = true; mega.hidden = false;
+    mImgs.forEach(function (im) { if (im.dataset.src) { im.src = im.dataset.src; im.removeAttribute("data-src"); } });
+    requestAnimationFrame(function () { doc.classList.add("menu-open"); });
+    mBtn.setAttribute("aria-expanded", "true"); mBtn.setAttribute("aria-label", "Menü schließen"); $(".menu-txt", mBtn).textContent = "Schließen";
+    var first = $(".mega-nav a", mega); if (first) setTimeout(function () { first.focus({ preventScroll: true }); }, 50);
+  }
+  function closeMenu(keepFocus) {
+    menuOpen = false; doc.classList.remove("menu-open");
+    mBtn.setAttribute("aria-expanded", "false"); mBtn.setAttribute("aria-label", "Menü öffnen"); $(".menu-txt", mBtn).textContent = "Menü";
+    setTimeout(function () { if (!menuOpen) mega.hidden = true; }, 520);
+    if (!keepFocus) mBtn.focus({ preventScroll: true });
+  }
+  if (mBtn && mega) {
+    mBtn.addEventListener("click", function () { menuOpen ? closeMenu() : openMenu(); });
+    addEventListener("keydown", function (e) { if (e.key === "Escape" && menuOpen) closeMenu(); });
+    $$(".mega-nav a").forEach(function (a) {
+      var show = function () { mImgs.forEach(function (im, i) { im.classList.toggle("on", String(i) === a.dataset.img); }); };
+      a.addEventListener("pointerenter", show); a.addEventListener("focus", show);
+    });
+    $$(".mega-foot a").forEach(function (a) { a.addEventListener("click", function () { closeMenu(true); }); });
+  }
+
+  /* ---------- Nach oben ---------- */
+  var toTop = $(".to-top");
+  if (toTop) {
+    var topShown = false;
+    addEventListener("scroll", function () {
+      var s = scrollY > innerHeight * 1.2;
+      if (s !== topShown) { topShown = s; toTop.classList.toggle("show", s); }
+    }, { passive: true });
+    toTop.addEventListener("click", function () { smoothTo(0); });
+  }
+
+  /* ---------- Eigener Cursor + Venom-Ranken (nur Maus am Desktop) ---------- */
+  if (fxMouse) {
+    doc.classList.add("fx-cursor");
+    var cur = $(".cur"), dot = $(".cur-dot"), ring = $(".cur-ring"), lab = $(".cur-label");
+    var mx = -100, my = -100, rx = -100, ry = -100, cRaf = 0;
+    var loopCur = function () {
+      rx += (mx - rx) * 0.18; ry += (my - ry) * 0.18;
+      dot.style.transform = "translate3d(" + mx + "px," + my + "px,0)";
+      ring.style.transform = "translate3d(" + rx.toFixed(1) + "px," + ry.toFixed(1) + "px,0)";
+      cRaf = (Math.abs(mx - rx) + Math.abs(my - ry) > 0.3) ? requestAnimationFrame(loopCur) : 0;
+    };
+    addEventListener("pointermove", function (e) {
+      if (e.pointerType !== "mouse") return;
+      mx = e.clientX; my = e.clientY;
+      cur.classList.remove("hidden");
+      if (!cRaf) cRaf = requestAnimationFrame(loopCur);
+      venomMove();
+    }, { passive: true });
+    document.addEventListener("mouseleave", function () { cur.classList.add("hidden"); venomTarget = null; venomKick(); });
+    document.addEventListener("pointerover", function (e) {
+      var t = e.target.closest ? e.target.closest("[data-cursor], a, button, summary, [role=tab]") : null;
+      var l = t && t.getAttribute("data-cursor");
+      cur.classList.toggle("label", !!l);
+      cur.classList.toggle("hover", !!t && !l);
+      if (l) lab.textContent = l;
+    });
+
+    // Venom: schwarz glänzende Ranken wachsen aus dem Button und umschlingen den Cursor
+    var cv = $(".venom"), ctx = cv.getContext("2d"), dpr = Math.min(2, devicePixelRatio || 1);
+    var venomTargets = $$(".btn, .pill, .menu-btn, .to-top, .player-tab");
+    var venomTarget = null, vStrength = 0, vRaf = 0, vT = 0, vLast = 0, R = 170;
+    var sizeCanvas = function () { cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; };
+    sizeCanvas(); addEventListener("resize", sizeCanvas);
+    var distToRect = function (r, x, y) {
+      var dx = Math.max(r.left - x, 0, x - r.right), dy = Math.max(r.top - y, 0, y - r.bottom);
+      return Math.sqrt(dx * dx + dy * dy);
+    };
+    function venomMove() {
+      if (menuOpen) { venomTarget = null; venomKick(); return; }
+      var best = null, bd = R;
+      for (var i = 0; i < venomTargets.length; i++) {
+        var el = venomTargets[i];
+        if (!el.offsetParent && el.className.indexOf("to-top") < 0) continue;
+        var r = el.getBoundingClientRect();
+        if (r.width === 0 || r.bottom < 0 || r.top > innerHeight) continue;
+        var d = distToRect(r, mx, my);
+        if (d < bd) { bd = d; best = el; }
+      }
+      venomTarget = best; venomKick();
+    }
+    function venomKick() { if (!vRaf) { vLast = performance.now(); vRaf = requestAnimationFrame(venomDraw); } }
+    var bez = function (p0, p1, p2, p3, t) {
+      var u = 1 - t;
+      return [u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0],
+              u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]];
+    };
+    var lastRect = null;
+    function venomDraw(now) {
+      var dt = Math.min(50, now - vLast) / 1000; vLast = now; vT += dt;
+      var goal = venomTarget ? 1 : 0;
+      vStrength += (goal - vStrength) * Math.min(1, dt * (goal ? 5 : 7));
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      if (venomTarget) lastRect = venomTarget.getBoundingClientRect();
+      if (vStrength < 0.01 && !venomTarget) { vRaf = 0; return; }
+      if (!lastRect) { vRaf = requestAnimationFrame(venomDraw); return; }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      var r = lastRect, s = vStrength;
+      // nächster Randpunkt des Buttons zum Cursor
+      var ax = Math.max(r.left + 10, Math.min(r.right - 10, mx)), ay = Math.max(r.top + 6, Math.min(r.bottom - 6, my));
+      var vx = mx - ax, vy = my - ay, len = Math.sqrt(vx * vx + vy * vy) || 1, nx = -vy / len, ny = vx / len;
+      var N = 5;
+      for (var i = 0; i < N; i++) {
+        var ph = i * 2 * Math.PI / N;
+        var spread = (i - (N - 1) / 2) * 7;
+        var p0 = [ax + nx * spread, ay + ny * spread];
+        var orbit = vT * 1.9 + ph, rad = 20 + 7 * Math.sin(vT * 2.7 + ph);
+        var end = [mx + Math.cos(orbit) * rad, my + Math.sin(orbit) * rad];
+        var wob1 = Math.sin(vT * 2.3 + ph * 1.7) * (30 + len * 0.15), wob2 = Math.cos(vT * 1.9 + ph) * 34;
+        var p1 = [p0[0] + vx * 0.35 + nx * wob1, p0[1] + vy * 0.35 + ny * wob1];
+        var p2 = [mx + Math.cos(orbit - 1.9) * (rad + 34) + nx * wob2 * 0.5, my + Math.sin(orbit - 1.9) * (rad + 34) + ny * wob2 * 0.5];
+        var reach = Math.min(1, s * 1.15 - i * 0.03);
+        if (reach <= 0) continue;
+        // Ranke als durchgehende, spitz zulaufende Form (Venom-Look)
+        var steps = 30, pts = [], L = [], Rr = [];
+        for (var k = 0; k <= steps; k++) pts.push(bez(p0, p1, p2, end, (k / steps) * reach));
+        for (k = 0; k <= steps; k++) {
+          var q0 = pts[Math.max(0, k - 1)], q1 = pts[Math.min(steps, k + 1)];
+          var tx = q1[0] - q0[0], ty = q1[1] - q0[1], tl = Math.sqrt(tx * tx + ty * ty) || 1;
+          var w = (Math.pow(1 - k / steps, 0.75) * 6 * s + 0.7) * (1 + 0.12 * Math.sin(vT * 6 + k * 0.7 + ph));
+          L.push([pts[k][0] - ty / tl * w, pts[k][1] + tx / tl * w]);
+          Rr.push([pts[k][0] + ty / tl * w, pts[k][1] - tx / tl * w]);
+        }
+        ctx.beginPath(); ctx.moveTo(L[0][0], L[0][1]);
+        for (k = 1; k <= steps; k++) ctx.lineTo(L[k][0], L[k][1]);
+        for (k = steps; k >= 0; k--) ctx.lineTo(Rr[k][0], Rr[k][1]);
+        ctx.closePath();
+        ctx.fillStyle = "#040506"; ctx.fill();
+        ctx.strokeStyle = "rgba(200,210,228," + (0.55 * s).toFixed(3) + ")"; ctx.lineWidth = 1.1; ctx.lineJoin = "round"; ctx.stroke();
+        // Glanzkante entlang einer Seite
+        ctx.beginPath(); ctx.moveTo(L[1][0], L[1][1]);
+        for (k = 2; k < steps * 0.7; k++) ctx.lineTo((L[k][0] * 2 + pts[k][0]) / 3, (L[k][1] * 2 + pts[k][1]) / 3);
+        ctx.strokeStyle = "rgba(255,255,255," + (0.28 * s).toFixed(3) + ")"; ctx.lineWidth = 1; ctx.stroke();
+      }
+      // Wurzel am Button (Tropfen)
+      ctx.fillStyle = "#050607"; ctx.strokeStyle = "rgba(214,222,236," + (0.55 * s).toFixed(3) + ")"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(ax, ay, 12 * s + 2, 0, 6.283); ctx.fill(); ctx.stroke();
+      // Ring um den Cursor: die Spitzen schließen sich zu einer Schlinge
+      ctx.strokeStyle = "rgba(5,6,7," + (0.9 * s).toFixed(3) + ")"; ctx.lineWidth = 2.5 * s;
+      ctx.beginPath(); ctx.arc(mx, my, 20 + 3 * Math.sin(vT * 4), vT * 2, vT * 2 + 4.6 * s); ctx.stroke();
+      ctx.strokeStyle = "rgba(214,222,236," + (0.45 * s).toFixed(3) + ")"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(mx, my, 23 + 3 * Math.sin(vT * 4), vT * 2, vT * 2 + 4.6 * s); ctx.stroke();
+      vRaf = requestAnimationFrame(venomDraw);
+    }
+    addEventListener("scroll", function () { if (venomTarget) { venomMove(); } }, { passive: true });
+  }
+
 })();
