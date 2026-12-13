@@ -238,12 +238,12 @@ Performance 99, Barrierefreiheit 100, CLS 0, LCP ~1,9 s. (Best Practices 93 und 
 
 Unten folgt **jede Datei vollständig** (Stand Commit siehe Kopfzeile jeder Datei).
 
-Commit: `4348af4` · Branch: `claude/website-background-videos-ck3kqp`
+Commit: `a6496f6` · Branch: `claude/website-background-videos-ck3kqp`
 
 Inhalt dieses Abschnitts:
 - `eens-relaunch/src/index.html` (363 Zeilen)
 - `eens-relaunch/src/site.css` (414 Zeilen)
-- `eens-relaunch/src/site.js` (745 Zeilen)
+- `eens-relaunch/src/site.js` (774 Zeilen)
 - `eens-relaunch/worker/worker.js` (112 Zeilen)
 - `eens-relaunch/scripts/build-site.sh` (11 Zeilen)
 - `eens-relaunch/scripts/build-media.sh` (66 Zeilen)
@@ -1470,6 +1470,22 @@ button.btn{appearance:none;cursor:pointer;font-family:var(--sans)}
       }
       return best || (fallbackTarget && fallbackTarget.offsetParent !== null ? fallbackTarget : null);
     }
+    // Ruhige Zielwahl: das aktuelle Ziel bleibt, solange es gut sichtbar ist.
+    // Ein neues Ziel wird erst übernommen, wenn es 450 ms lang durchgehend das beste ist.
+    var guideCur = null, candEl = null, candSince = 0;
+    function inBand(el, lo, hi) {
+      if (!el || !el.offsetParent) return false;
+      var r = el.getBoundingClientRect();
+      return r.width > 0 && r.bottom > innerHeight * lo && r.top < innerHeight * hi;
+    }
+    function stableGuide(now) {
+      var best = pickGuide();
+      if (!guideCur || !inBand(guideCur, 0.04, 0.96)) { guideCur = best; candEl = null; return guideCur; }
+      if (best === guideCur) { candEl = null; return guideCur; }
+      if (best !== candEl) { candEl = best; candSince = now; }
+      else if (now - candSince > 450) { guideCur = best; candEl = null; }
+      return guideCur;
+    }
     function pickHover() {
       var best = null, bd = 170;
       for (var i = 0; i < hoverTargets.length; i++) {
@@ -1593,12 +1609,12 @@ button.btn{appearance:none;cursor:pointer;font-family:var(--sans)}
       if (menuOpen) { T = null; grab = false; }
       else if (hov) { T = hov; grab = true; }
       else if (isTouch && touchHeld) { T = touchTarget; grab = true; }
-      else { T = pickGuide(); grab = false; }
+      else { T = stableGuide(now); grab = false; }
       setHeld(menuOpen ? null : T);
       // Scroll-Tempo -> 3D-Ausfall zum Betrachter
       var sy = scrollY; vel = vel * 0.8 + (sy - lastSY) * 0.2; lastSY = sy;
       Zt = Math.min(1, Math.abs(vel) / (isTouch ? 26 : 34));
-      Z += (Zt - Z) * Math.min(1, dt * (Zt > Z ? 7 : 2.2));
+      Z += (Zt - Z) * Math.min(1, dt * (Zt > Z ? (isTouch ? 3.5 : 7) : 2.2));
       grabS += ((grab ? 1 : 0) - grabS) * Math.min(1, dt * (grab ? 4 : 5));
       alive += ((T ? 1 : 0) - alive) * Math.min(1, dt * (T ? 2.5 : 4));
 
@@ -1739,19 +1755,32 @@ button.btn{appearance:none;cursor:pointer;font-family:var(--sans)}
     // Touch: Finger halten -> Masse greift vom nächsten Klickziel nach dem Finger; Wischen -> sie bleibt am Ziel
     var touchHeld = false, touchTarget = null, tStart = null;
     if (isTouch && gl) {
+      var pressTimer = 0, releaseTimer = 0;
       addEventListener("touchstart", function (e) {
+        clearTimeout(pressTimer);
         if (menuOpen || e.touches.length > 1) return;
-        var tc = e.touches[0]; mx = tc.clientX; my = tc.clientY; tStart = [mx, my];
-        touchTarget = pickNearestCTA(); touchHeld = !!touchTarget; venomKick();
+        var tc = e.touches[0]; tStart = [tc.clientX, tc.clientY];
+        pressTimer = setTimeout(function () {
+          if (!tStart) return;
+          mx = tStart[0]; my = tStart[1];
+          touchTarget = pickNearestCTA(); touchHeld = !!touchTarget;
+          clearTimeout(releaseTimer); venomKick();
+        }, 450);
       }, { passive: true });
       addEventListener("touchmove", function (e) {
         if (!tStart) return;
-        var tc = e.touches[0]; mx = tc.clientX; my = tc.clientY;
-        if (Math.abs(mx - tStart[0]) + Math.abs(my - tStart[1]) > 14) { tStart = null; touchHeld = false; }
+        var tc = e.touches[0];
+        if (touchHeld) { mx = tc.clientX; my = tc.clientY; }
+        if (Math.abs(tc.clientX - tStart[0]) + Math.abs(tc.clientY - tStart[1]) > 12) {
+          tStart = null; clearTimeout(pressTimer);
+          if (touchHeld) { clearTimeout(releaseTimer); releaseTimer = setTimeout(function () { touchHeld = false; }, 250); }
+        }
       }, { passive: true });
-      var endTouch = function () { if (!tStart) return; tStart = null; setTimeout(function () { touchHeld = false; }, 700); };
-      addEventListener("touchend", endTouch, { passive: true });
-      addEventListener("touchcancel", function () { tStart = null; touchHeld = false; }, { passive: true });
+      addEventListener("touchend", function () {
+        tStart = null; clearTimeout(pressTimer);
+        if (touchHeld) { clearTimeout(releaseTimer); releaseTimer = setTimeout(function () { touchHeld = false; }, 900); }
+      }, { passive: true });
+      addEventListener("touchcancel", function () { tStart = null; clearTimeout(pressTimer); touchHeld = false; }, { passive: true });
     }
     // Start bei der ersten Interaktion (Scrollen, Maus, Finger, Taste): die Masse taucht aus der
     // Bildmitte auf (Z = 1) und kriecht zum ersten Ziel. So belastet sie das Laden der Seite nicht.
