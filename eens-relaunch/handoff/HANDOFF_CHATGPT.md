@@ -238,12 +238,12 @@ Performance 99, Barrierefreiheit 100, CLS 0, LCP ~1,9 s. (Best Practices 93 und 
 
 Unten folgt **jede Datei vollständig** (Stand Commit siehe Kopfzeile jeder Datei).
 
-Commit: `a6496f6` · Branch: `claude/website-background-videos-ck3kqp`
+Commit: `82a6530` · Branch: `claude/website-background-videos-ck3kqp`
 
 Inhalt dieses Abschnitts:
 - `eens-relaunch/src/index.html` (363 Zeilen)
 - `eens-relaunch/src/site.css` (414 Zeilen)
-- `eens-relaunch/src/site.js` (774 Zeilen)
+- `eens-relaunch/src/site.js` (784 Zeilen)
 - `eens-relaunch/worker/worker.js` (112 Zeilen)
 - `eens-relaunch/scripts/build-site.sh` (11 Zeilen)
 - `eens-relaunch/scripts/build-media.sh` (66 Zeilen)
@@ -1002,7 +1002,7 @@ html.menu-open{overflow:hidden}
 /* Eigener Cursor + Venom (nur Maus) */
 .cur,.venom{display:none}
 .fx-cursor .cur{display:block}
-.fx-cursor .venom,.fx-venom .venom{display:block;position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:79}
+.fx-cursor .venom,.fx-venom .venom{display:block;position:fixed;left:0;top:0;pointer-events:none;z-index:79}
 .fx-cursor,.fx-cursor a,.fx-cursor button,.fx-cursor summary,.fx-cursor [data-tilt]{cursor:none}
 .fx-cursor iframe{cursor:auto}
 .cur{position:fixed;left:0;top:0;z-index:80;pointer-events:none}
@@ -1571,7 +1571,15 @@ button.btn{appearance:none;cursor:pointer;font-family:var(--sans)}
         gl.clearColor(0, 0, 0, 0);
       } catch (e) { gl = null; }
     }
-    var sizeCanvas = function () { if (!gl) return; cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr); gl.viewport(0, 0, cv.width, cv.height); };
+    // Zeichenfläche exakt auf den sichtbaren Bereich legen (nicht 100vh: auf dem Handy ändert die Adressleiste die Höhe)
+    var cvW = 0, cvH = 0;
+    var sizeCanvas = function () {
+      if (!gl) return;
+      cvW = innerWidth; cvH = innerHeight;
+      cv.style.width = cvW + "px"; cv.style.height = cvH + "px";
+      cv.width = Math.round(cvW * dpr); cv.height = Math.round(cvH * dpr); gl.viewport(0, 0, cv.width, cv.height);
+    };
+    if (window.visualViewport) visualViewport.addEventListener("resize", sizeCanvas);
     sizeCanvas(); addEventListener("resize", sizeCanvas);
 
     var bez = function (p0, p1, p2, p3, t) {
@@ -1618,18 +1626,18 @@ button.btn{appearance:none;cursor:pointer;font-family:var(--sans)}
       grabS += ((grab ? 1 : 0) - grabS) * Math.min(1, dt * (grab ? 4 : 5));
       alive += ((T ? 1 : 0) - alive) * Math.min(1, dt * (T ? 2.5 : 4));
 
-      gl.disable(gl.SCISSOR_TEST); gl.clear(gl.COLOR_BUFFER_BIT);
+      if (cvW !== innerWidth || cvH !== innerHeight) sizeCanvas();
       if (!isTouch) cur.classList.toggle("venom-on", grabS > 0.3);
-      if (alive < 0.01 && !T) { vRaf = 0; return; }
+      if (alive < 0.01 && !T) { gl.disable(gl.SCISSOR_TEST); gl.clear(gl.COLOR_BUFFER_BIT); vRaf = 0; return; }
 
       var r = T ? T.getBoundingClientRect() : null;
-      if (!r) { vRaf = requestAnimationFrame(venomDraw); return; }
+      if (!r) { gl.disable(gl.SCISSOR_TEST); gl.clear(gl.COLOR_BUFFER_BIT); vRaf = requestAnimationFrame(venomDraw); return; }
       // Andockpunkt am Button: zum Greifpunkt hin, sonst obere linke Rundung
       ex += (mx - ex) * Math.min(1, dt * 14); ey += (my - ey) * Math.min(1, dt * 14);
       if (grabS < 0.02) { ex = mx; ey = my; }
       var Ax, Ay;
       if (grab) { Ax = Math.max(r.left + 14, Math.min(r.right - 14, ex)); Ay = Math.max(r.top + 4, Math.min(r.bottom - 4, ey)); }
-      else { var rp = rimPoint(r, 0.93 + 0.02 * Math.sin(t * 0.7), 0); Ax = rp[0]; Ay = rp[1]; }
+      else { Ax = r.left + r.width * (0.5 + 0.06 * Math.sin(t * 0.5)); Ay = r.top - 2; } // Körper sitzt mittig oben auf dem Button
       // Körper folgt mit Federträgheit -> sichtbares "Hinziehen"
       var k = Math.min(1, dt * (Z > 0.2 ? 2.6 : 3.4));
       var Tx = Ax + (innerWidth * 0.5 - Ax) * 0.55 * Z, Ty = Ay + (innerHeight * 0.48 - Ay) * 0.55 * Z;
@@ -1742,6 +1750,8 @@ button.btn{appearance:none;cursor:pointer;font-family:var(--sans)}
       var settled = travel < 2 && Z < 0.03 && grabS < 0.02;
       if (settled && (frameSkip++ & 1)) { vRaf = requestAnimationFrame(venomDraw); return; }
 
+      // erst jetzt löschen: übersprungene Bilder (oben) lassen das letzte Bild stehen, nichts flackert
+      gl.disable(gl.SCISSOR_TEST); gl.clear(gl.COLOR_BUFFER_BIT);
       var pad = 20 + 34 * Z;
       var minx = bx0 - pad, maxx = bx1 + pad, miny = by0 - pad, maxy = by1 + pad;
       gl.enable(gl.SCISSOR_TEST);
