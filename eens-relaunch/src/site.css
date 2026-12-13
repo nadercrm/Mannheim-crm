@@ -391,3 +391,7 @@ html.menu-open{overflow:hidden}
 .cur.label .cur-dot{opacity:0}
 .cur.down .cur-ring{transform-origin:center}
 .cur.hidden{opacity:0}
+
+.cur-ring{transition:width .35s var(--ease-out),height .35s var(--ease-out),left .35s var(--ease-out),top .35s var(--ease-out),background-color .35s,border-color .35s,opacity .3s}
+.cur.venom-on .cur-ring{opacity:0}
+.cur.venom-on .cur-dot{background:#fff;box-shadow:0 0 10px #fff,0 0 22px rgba(159,184,255,.8)}

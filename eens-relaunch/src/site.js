@@ -375,18 +375,20 @@
       if (l) lab.textContent = l;
     });
 
-    // Venom: schwarz glänzende Ranken wachsen aus dem Button und umschlingen den Cursor
-    var cv = $(".venom"), ctx = cv.getContext("2d"), dpr = Math.min(2, devicePixelRatio || 1);
+    // Venom: flüssige, schwarz glänzende Symbionten-Masse (WebGL2-Shader, Signed Distance Fields).
+    // Ranken wachsen aus dem Button, verschmelzen weich und umhüllen den Cursor.
+    var cv = $(".venom"), gl = null;
+    try { gl = cv.getContext("webgl2", { premultipliedAlpha: true, antialias: false, alpha: true }); } catch (e) {}
     var venomTargets = $$(".btn, .pill, .menu-btn, .to-top, .player-tab");
     var venomTarget = null, vStrength = 0, vRaf = 0, vT = 0, vLast = 0, R = 170;
-    var sizeCanvas = function () { cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; };
-    sizeCanvas(); addEventListener("resize", sizeCanvas);
+    var MAXSEG = 96, seg = new Float32Array(MAXSEG * 4), rad = new Float32Array(MAXSEG * 4), nSeg = 0, grp = 0;
+    var dpr = Math.min(1.5, devicePixelRatio || 1), prog, uLoc = {};
     var distToRect = function (r, x, y) {
       var dx = Math.max(r.left - x, 0, x - r.right), dy = Math.max(r.top - y, 0, y - r.bottom);
       return Math.sqrt(dx * dx + dy * dy);
     };
     function venomMove() {
-      if (menuOpen) { venomTarget = null; venomKick(); return; }
+      if (!gl || menuOpen) { venomTarget = null; venomKick(); return; }
       var best = null, bd = R;
       for (var i = 0; i < venomTargets.length; i++) {
         var el = venomTargets[i];
@@ -398,68 +400,143 @@
       }
       venomTarget = best; venomKick();
     }
-    function venomKick() { if (!vRaf) { vLast = performance.now(); vRaf = requestAnimationFrame(venomDraw); } }
+    function venomKick() { if (gl && !vRaf) { vLast = performance.now(); vRaf = requestAnimationFrame(venomDraw); } }
+    if (gl) {
+      var VS = "#version 300 es\nin vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
+      var FS = [
+        "#version 300 es",
+        "precision highp float;",
+        "uniform vec2 uRes;uniform float uDpr;uniform float uTime;uniform int uN;",
+        "uniform vec4 uSeg[" + MAXSEG + "];uniform vec4 uRad[" + MAXSEG + "];",
+        "out vec4 o;",
+        "float cap(vec2 p,vec2 a,vec2 b,float ra,float rb){vec2 pa=p-a,ba=b-a;float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-4),0.,1.);return length(pa-ba*h)-mix(ra,rb,h);}",
+        "float smin(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}",
+        // innerhalb einer Ranke harte Vereinigung (glatt, keine Perlen), zwischen Ranken weiches Verschmelzen
+        "float map(vec2 p){float d=1e5,gd=1e5,g=-1.;for(int i=0;i<" + MAXSEG + ";i++){if(i>=uN)break;if(uRad[i].z!=g){d=smin(d,gd,5.);gd=1e5;g=uRad[i].z;}gd=min(gd,cap(p,uSeg[i].xy,uSeg[i].zw,uRad[i].x,uRad[i].y));}return smin(d,gd,5.);}",
+        "void main(){",
+        " vec2 p=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y)/uDpr;",
+        " float d=map(p);",
+        " if(d>18.){o=vec4(0.);return;}",
+        " float sh=(1.-smoothstep(0.,18.,d))*.42*step(0.,d);",
+        " if(d>1.){o=vec4(0.,0.,0.,sh);return;}",
+        // saubere Normale aus dem Distanzfeld (keine Bildschirm-Ableitungen -> kein Rauschen)
+        " float e=.35;vec2 gd=vec2(map(p+vec2(e,0.))-map(p-vec2(e,0.)),map(p+vec2(0.,e))-map(p-vec2(0.,e)))/(2.*e);",
+        " float th=4.2;float x=clamp(-d,0.,th);float h=sqrt(max(th*th-(th-x)*(th-x),1e-3));",
+        " vec3 N=normalize(vec3(gd*(th-x)/h,1.));",
+        " vec3 V=vec3(0.,0.,1.);",
+        " vec3 L1=normalize(vec3(-.5,-.65,.58));vec3 L2=normalize(vec3(.8,.35,.5));",
+        " float s1=pow(max(dot(reflect(-L1,N),V),0.),90.);",
+        " float s1b=pow(max(dot(reflect(-L1,N),V),0.),12.);",
+        " float s2=pow(max(dot(reflect(-L2,N),V),0.),30.);",
+        " float fr=pow(1.-N.z,3.);",
+        // Umgebungsspiegelung: dunkles Studio mit zwei Lichtstreifen
+        " float env=smoothstep(.55,.9,N.y*-.8+N.x*-.3+.5)*.10+exp(-pow((N.x*.9-N.y*.4-.35+.05*sin(uTime*.6))*7.,2.))*.12;",
+        " vec3 col=vec3(.004,.005,.007);",
+        " col+=env*vec3(.85,.9,1.);",
+        " col+=s1b*vec3(.08,.085,.1);",
+        " col+=s1*vec3(1.)*1.3;",
+        " col+=s2*vec3(.5,.62,1.)*.45;",
+        " col+=fr*mix(vec3(.38,.42,.75),vec3(.62,.4,.8),.5+.5*sin(uTime*.8+p.x*.02))*.5;",
+        " float a=clamp(.5-d*uDpr,0.,1.);",
+        " o=vec4(col*a,a)+vec4(0.,0.,0.,sh*(1.-a));",
+        "}"].join("\n");
+      var mk = function (type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { throw new Error(gl.getShaderInfoLog(s)); } return s; };
+      try {
+        prog = gl.createProgram();
+        gl.attachShader(prog, mk(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, mk(gl.FRAGMENT_SHADER, FS));
+        gl.linkProgram(prog);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+        gl.useProgram(prog);
+        var buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+        var loc = gl.getAttribLocation(prog, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+        ["uRes", "uDpr", "uTime", "uN", "uSeg", "uRad"].forEach(function (n) { uLoc[n] = gl.getUniformLocation(prog, n); });
+        gl.clearColor(0, 0, 0, 0);
+      } catch (e) { gl = null; }
+    }
+    var sizeCanvas = function () { if (!gl) return; cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr); gl.viewport(0, 0, cv.width, cv.height); };
+    sizeCanvas(); addEventListener("resize", sizeCanvas);
+
     var bez = function (p0, p1, p2, p3, t) {
       var u = 1 - t;
       return [u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0],
               u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]];
     };
-    var lastRect = null;
+    function addSeg(ax, ay, bx, by, ra, rb) {
+      if (nSeg >= MAXSEG) return;
+      seg[nSeg * 4] = ax; seg[nSeg * 4 + 1] = ay; seg[nSeg * 4 + 2] = bx; seg[nSeg * 4 + 3] = by;
+      rad[nSeg * 4] = ra; rad[nSeg * 4 + 1] = rb; rad[nSeg * 4 + 2] = grp; nSeg++;
+    }
+    var lastRect = null, ex = 0, ey = 0;
     function venomDraw(now) {
       var dt = Math.min(50, now - vLast) / 1000; vLast = now; vT += dt;
       var goal = venomTarget ? 1 : 0;
-      vStrength += (goal - vStrength) * Math.min(1, dt * (goal ? 5 : 7));
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, cv.width, cv.height);
+      vStrength += (goal - vStrength) * Math.min(1, dt * (goal ? 3.2 : 5));
       if (venomTarget) lastRect = venomTarget.getBoundingClientRect();
-      if (vStrength < 0.01 && !venomTarget) { vRaf = 0; return; }
-      if (!lastRect) { vRaf = requestAnimationFrame(venomDraw); return; }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      var r = lastRect, s = vStrength;
-      // nächster Randpunkt des Buttons zum Cursor
-      var ax = Math.max(r.left + 10, Math.min(r.right - 10, mx)), ay = Math.max(r.top + 6, Math.min(r.bottom - 6, my));
-      var vx = mx - ax, vy = my - ay, len = Math.sqrt(vx * vx + vy * vy) || 1, nx = -vy / len, ny = vx / len;
-      var N = 5;
-      for (var i = 0; i < N; i++) {
-        var ph = i * 2 * Math.PI / N;
-        var spread = (i - (N - 1) / 2) * 7;
-        var p0 = [ax + nx * spread, ay + ny * spread];
-        var orbit = vT * 1.9 + ph, rad = 20 + 7 * Math.sin(vT * 2.7 + ph);
-        var end = [mx + Math.cos(orbit) * rad, my + Math.sin(orbit) * rad];
-        var wob1 = Math.sin(vT * 2.3 + ph * 1.7) * (30 + len * 0.15), wob2 = Math.cos(vT * 1.9 + ph) * 34;
-        var p1 = [p0[0] + vx * 0.35 + nx * wob1, p0[1] + vy * 0.35 + ny * wob1];
-        var p2 = [mx + Math.cos(orbit - 1.9) * (rad + 34) + nx * wob2 * 0.5, my + Math.sin(orbit - 1.9) * (rad + 34) + ny * wob2 * 0.5];
-        var reach = Math.min(1, s * 1.15 - i * 0.03);
-        if (reach <= 0) continue;
-        // Ranke als durchgehende, spitz zulaufende Form (Venom-Look)
-        var steps = 30, pts = [], L = [], Rr = [];
-        for (var k = 0; k <= steps; k++) pts.push(bez(p0, p1, p2, end, (k / steps) * reach));
-        for (k = 0; k <= steps; k++) {
-          var q0 = pts[Math.max(0, k - 1)], q1 = pts[Math.min(steps, k + 1)];
-          var tx = q1[0] - q0[0], ty = q1[1] - q0[1], tl = Math.sqrt(tx * tx + ty * ty) || 1;
-          var w = (Math.pow(1 - k / steps, 0.75) * 6 * s + 0.7) * (1 + 0.12 * Math.sin(vT * 6 + k * 0.7 + ph));
-          L.push([pts[k][0] - ty / tl * w, pts[k][1] + tx / tl * w]);
-          Rr.push([pts[k][0] + ty / tl * w, pts[k][1] - tx / tl * w]);
-        }
-        ctx.beginPath(); ctx.moveTo(L[0][0], L[0][1]);
-        for (k = 1; k <= steps; k++) ctx.lineTo(L[k][0], L[k][1]);
-        for (k = steps; k >= 0; k--) ctx.lineTo(Rr[k][0], Rr[k][1]);
-        ctx.closePath();
-        ctx.fillStyle = "#040506"; ctx.fill();
-        ctx.strokeStyle = "rgba(200,210,228," + (0.55 * s).toFixed(3) + ")"; ctx.lineWidth = 1.1; ctx.lineJoin = "round"; ctx.stroke();
-        // Glanzkante entlang einer Seite
-        ctx.beginPath(); ctx.moveTo(L[1][0], L[1][1]);
-        for (k = 2; k < steps * 0.7; k++) ctx.lineTo((L[k][0] * 2 + pts[k][0]) / 3, (L[k][1] * 2 + pts[k][1]) / 3);
-        ctx.strokeStyle = "rgba(255,255,255," + (0.28 * s).toFixed(3) + ")"; ctx.lineWidth = 1; ctx.stroke();
+      gl.disable(gl.SCISSOR_TEST); gl.clear(gl.COLOR_BUFFER_BIT);
+      cur.classList.toggle("venom-on", vStrength > 0.15);
+      if ((vStrength < 0.01 && !venomTarget) || !lastRect) { vRaf = 0; return; }
+      // Cursor-Position weich nachziehen (Masse hat Trägheit)
+      ex += (mx - ex) * Math.min(1, dt * 14); ey += (my - ey) * Math.min(1, dt * 14);
+      if (vStrength < 0.02) { ex = mx; ey = my; }
+      var r = lastRect, s = vStrength, t = vT;
+      var ax = Math.max(r.left + 14, Math.min(r.right - 14, ex)), ay = Math.max(r.top + 4, Math.min(r.bottom - 4, ey));
+      // Andockpunkt leicht in den Button hinein
+      var cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+      ax += (cx - ax) * 0.08; ay += (cy - ay) * 0.25;
+      var vx = ex - ax, vy = ey - ay, len = Math.sqrt(vx * vx + vy * vy) || 1, nx = -vy / len, ny = vx / len;
+      nSeg = 0; grp = 0;
+      // Tropfen am Button
+      addSeg(ax - nx * 16 * s, ay - ny * 16 * s, ax + nx * 16 * s, ay + ny * 16 * s, 5.5 * s + 1, 5.5 * s + 1);
+      grp++;
+      // Hülle um den Cursor: rotierender, pulsierender Ring aus Masse
+      var ringR = 15 + 2.5 * Math.sin(t * 3.2), arc = 5.6 * s, steps = 12, a0 = t * 1.6;
+      var prevx = ex + Math.cos(a0) * ringR, prevy = ey + Math.sin(a0) * ringR;
+      for (var k = 1; k <= steps; k++) {
+        var aa = a0 + arc * k / steps, rr = ringR + 1.8 * Math.sin(t * 5 + k);
+        var px = ex + Math.cos(aa) * rr, py = ey + Math.sin(aa) * rr;
+        var th = (1.4 + 1.3 * Math.sin(k / steps * 3.14)) * s + 0.4;
+        addSeg(prevx, prevy, px, py, th, th); prevx = px; prevy = py;
       }
-      // Wurzel am Button (Tropfen)
-      ctx.fillStyle = "#050607"; ctx.strokeStyle = "rgba(214,222,236," + (0.55 * s).toFixed(3) + ")"; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.arc(ax, ay, 12 * s + 2, 0, 6.283); ctx.fill(); ctx.stroke();
-      // Ring um den Cursor: die Spitzen schließen sich zu einer Schlinge
-      ctx.strokeStyle = "rgba(5,6,7," + (0.9 * s).toFixed(3) + ")"; ctx.lineWidth = 2.5 * s;
-      ctx.beginPath(); ctx.arc(mx, my, 20 + 3 * Math.sin(vT * 4), vT * 2, vT * 2 + 4.6 * s); ctx.stroke();
-      ctx.strokeStyle = "rgba(214,222,236," + (0.45 * s).toFixed(3) + ")"; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.arc(mx, my, 23 + 3 * Math.sin(vT * 4), vT * 2, vT * 2 + 4.6 * s); ctx.stroke();
+      // Ranken
+      var NT = 6, ns = 9;
+      for (var i = 0; i < NT; i++) {
+        var ph = i * 6.2832 / NT;
+        var spread = (i - (NT - 1) / 2) * 9;
+        var p0 = [ax + nx * spread, ay + ny * spread];
+        var orbit = t * 1.35 + ph, rr2 = ringR + 1;
+        var end = [ex + Math.cos(orbit) * rr2, ey + Math.sin(orbit) * rr2];
+        var fan = (i - (NT - 1) / 2) * (10 + len * 0.16);
+        var w1 = fan + Math.sin(t * 1.7 + ph * 1.7) * (12 + len * 0.08), w2 = Math.cos(t * 1.5 + ph) * 22;
+        var p1 = [p0[0] + vx * 0.38 + nx * w1, p0[1] + vy * 0.38 + ny * w1];
+        var p2 = [ex + Math.cos(orbit - 2.1) * (rr2 + 30) + nx * w2 * 0.5, ey + Math.sin(orbit - 2.1) * (rr2 + 30) + ny * w2 * 0.5];
+        var reach = Math.max(0, Math.min(1, s * 1.25 - i * 0.04));
+        if (reach <= 0) continue;
+        grp++;
+        var q = p0;
+        for (k = 1; k <= ns; k++) {
+          var tt = reach * k / ns;
+          var pt = bez(p0, p1, p2, end, tt);
+          // lebendige Welle quer zur Ranke, an den Enden gedämpft
+          var wv = Math.sin(tt * 9.4 - t * 3.2 + ph) * 5.5 * s * Math.sin(Math.min(1, tt) * 3.1416);
+          pt = [pt[0] + nx * wv, pt[1] + ny * wv];
+          var ra = Math.pow(1 - (k - 1) / ns, 1.5) * 5.6 * s + 0.8, rb = Math.pow(1 - k / ns, 1.5) * 5.6 * s + 0.8;
+          addSeg(q[0], q[1], pt[0], pt[1], ra, rb); q = pt;
+        }
+        grp++;
+        // Tropfen, der die Ranke entlang fließt
+        var ft = ((t * 0.55 + i / NT) % 1) * reach;
+        var fp = bez(p0, p1, p2, end, ft);
+        var fr = Math.pow(1 - ft, 1.5) * 5.6 * s + 0.8;
+        addSeg(fp[0], fp[1], fp[0], fp[1], fr + 1.3, fr + 1.3);
+      }
+      // Zeichenbereich begrenzen (Scissor) – nur rund um Button und Cursor rechnen
+      var minx = Math.min(r.left, ex) - 90, maxx = Math.max(r.right, ex) + 90, miny = Math.min(r.top, ey) - 90, maxy = Math.max(r.bottom, ey) + 90;
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(Math.max(0, Math.floor(minx * dpr)), Math.max(0, Math.floor((innerHeight - maxy) * dpr)), Math.ceil((maxx - minx) * dpr), Math.ceil((maxy - miny) * dpr));
+      gl.uniform2f(uLoc.uRes, cv.width, cv.height); gl.uniform1f(uLoc.uDpr, dpr); gl.uniform1f(uLoc.uTime, t);
+      gl.uniform1i(uLoc.uN, nSeg); gl.uniform4fv(uLoc.uSeg, seg); gl.uniform4fv(uLoc.uRad, rad);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
       vRaf = requestAnimationFrame(venomDraw);
     }
     addEventListener("scroll", function () { if (venomTarget) { venomMove(); } }, { passive: true });
